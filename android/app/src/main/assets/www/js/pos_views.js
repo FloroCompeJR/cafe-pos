@@ -758,6 +758,7 @@
       const res = await api.mutate('POST', `/api/orders/${order.id}/merge`, { target_order_id: targetId, order_rev: order.rev, target_rev: target.rev }, { queueable: false, label: 'Merge bills' });
       modal.close();
       if (res.order) patchOrder(res.order);
+      ui.tab = 'order';
       ui.orderId = res.order.id;
       toast(`Merged into ${res.order.table_name ? `Table ${res.order.table_name}` : res.order.order_no}`, 'success', 2600);
       Cafe.render();

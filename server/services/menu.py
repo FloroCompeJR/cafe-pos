@@ -151,11 +151,9 @@ def delete_product(db, ctx, product_id: int) -> None:
         row = conn.execute("SELECT * FROM products WHERE id=?", (product_id,)).fetchone()
         if not row:
             raise not_found("Product")
-        used = conn.execute("SELECT COUNT(*) AS n FROM order_items WHERE product_id=?", (product_id,)).fetchone()["n"]
-        if used:
-            conn.execute("UPDATE products SET is_active=0, updated_at=? WHERE id=?", (now_str(), product_id))
-        else:
-            conn.execute("DELETE FROM products WHERE id=?", (product_id,))
+        # Always a soft delete (hide from the menu): ids stay stable for tablets,
+        # open bills and history; the product can be restored in Admin -> Menu.
+        conn.execute("UPDATE products SET is_active=0, updated_at=? WHERE id=?", (now_str(), product_id))
         audit(conn, ctx, "product_deleted", "product", product_id, {"name": row["name"]})
 
 

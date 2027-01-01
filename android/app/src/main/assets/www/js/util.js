@@ -164,6 +164,7 @@
   function confirmDialog({ title = 'Please confirm', message = '', okLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
     return new Promise((resolve) => {
       let done = false;
+      let result = false; // set BEFORE closing: modal.close() triggers onClose synchronously
       const finish = (val) => { if (done) return; done = true; resolve(val); };
       modal.open(
         `<div class="modal-head"><h3>${esc(title)}</h3></div>
@@ -172,10 +173,10 @@
            <button class="btn btn-ghost" onclick="Cafe.modal._confirmCancel()">${esc(cancelLabel)}</button>
            <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" onclick="Cafe.modal._confirmOk()">${esc(okLabel)}</button>
          </div>`,
-        { onClose: () => finish(false) }
+        { onClose: () => finish(result) }
       );
-      modal._confirmOk = () => { modal._confirmOk = modal._confirmCancel = () => {}; modal.close(); finish(true); };
-      modal._confirmCancel = () => { modal._confirmOk = modal._confirmCancel = () => {}; modal.close(); finish(false); };
+      modal._confirmOk = () => { result = true; modal._confirmOk = modal._confirmCancel = () => {}; modal.close(); finish(true); };
+      modal._confirmCancel = () => { result = false; modal._confirmOk = modal._confirmCancel = () => {}; modal.close(); finish(false); };
     });
   }
 
@@ -183,6 +184,7 @@
   function askPin({ title = 'Manager approval', message = '', okLabel = 'Approve', optional = false, placeholder = 'Manager PIN' } = {}) {
     return new Promise((resolve) => {
       let done = false;
+      let result = null; // set BEFORE closing: modal.close() triggers onClose synchronously
       const finish = (val) => { if (done) return; done = true; resolve(val); };
       modal.open(
         `<div class="modal-head"><h3>${esc(title)}</h3></div>
@@ -196,17 +198,18 @@
            <button class="btn btn-ghost" onclick="Cafe.modal._pinCancel()">Cancel</button>
            <button class="btn btn-primary" onclick="Cafe.modal._pinOk()">${esc(okLabel)}</button>
          </div>`,
-        { onClose: () => finish(null) }
+        { onClose: () => finish(result) }
       );
       setTimeout(() => { const el = document.getElementById('pin-prompt-input'); if (el) el.focus(); }, 50);
       modal._pinOk = () => {
         const val = (document.getElementById('pin-prompt-input').value || '').trim();
         if (!val && !optional) { document.getElementById('pin-prompt-err').textContent = 'Enter the manager PIN'; return; }
+        result = val || null;
         modal._pinOk = modal._pinCancel = () => {};
         modal.close();
-        finish(val || null);
+        finish(result);
       };
-      modal._pinCancel = () => { modal._pinOk = modal._pinCancel = () => {}; modal.close(); finish(null); };
+      modal._pinCancel = () => { result = null; modal._pinOk = modal._pinCancel = () => {}; modal.close(); finish(null); };
     });
   }
 

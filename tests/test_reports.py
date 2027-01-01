@@ -113,6 +113,11 @@ def test_z_report_archive_and_exports(client, api):
     assert data["archived"] is True and data["closed_by"] == "Manager" and data["summary"]["net_sales_centavos"] == 62700
     again = client.get("/api/reports/z", params={"date": day}, headers=h).json()
     assert again["closed_by"] == "Manager" and again["summary"]["orders_count"] == 2
+    # after closing, the default X/report view returns the archived Z snapshot; ?live=1 forces a fresh reading
+    arch = client.get("/api/reports/x", params={"date": day}, headers=h).json()
+    assert arch["archived"] is True and arch["closed_by"] == "Manager" and arch["summary"]["net_sales_centavos"] == 62700
+    live = client.get("/api/reports/x", params={"date": day, "live": 1}, headers=h).json()
+    assert live["archived"] is False and live["summary"]["net_sales_centavos"] == 62700
     # z close is audited and appears in daily summaries
     days = client.get("/api/reports/daily", headers=h).json()["days"]
     today = next(d for d in days if d["date"] == day)

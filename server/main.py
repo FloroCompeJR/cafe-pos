@@ -491,9 +491,9 @@ def create_app(cfg: RuntimeConfig | None = None) -> FastAPI:
     # Reports
     # ======================================================================
     @app.get("/api/reports/x")
-    async def report_x(date: str | None = Query(default=None), ctx: Ctx = Depends(authed)):
+    async def report_x(date: str | None = Query(default=None), live: bool = Query(default=False), ctx: Ctx = Depends(authed)):
         ctx.require("reports")
-        return reports_svc.x_report(db, date)
+        return reports_svc.x_report(db, date, live=live)
 
     @app.post("/api/reports/z")
     async def report_z_close(payload: dict = Body(default={}), ctx: Ctx = Depends(authed)):

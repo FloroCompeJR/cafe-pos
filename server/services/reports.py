@@ -196,9 +196,23 @@ def _safe_json(raw: str) -> dict:
         return {}
 
 
-def x_report(db: Database, date: str | None = None) -> dict:
+def x_report(db: Database, date: str | None = None, live: bool = False) -> dict:
+    """Report for a date.
+
+    Once a Z-reading has been archived for the date, the default result is that
+    archived snapshot (``archived: true``); pass ``live=True`` to force a fresh
+    X-reading that includes any sales recorded after closing.
+    """
     date = _date_key(date or today_str())
     with db.read() as conn:
+        if not live:
+            row = conn.execute("SELECT * FROM z_readings WHERE business_date=?", (date,)).fetchone()
+            if row:
+                data = json.loads(row["data_json"])
+                data["archived"] = True
+                data["closed_at"] = row["closed_at"]
+                data["closed_by"] = row["closed_by"]
+                return data
         return _report_data(conn, date)
 
 

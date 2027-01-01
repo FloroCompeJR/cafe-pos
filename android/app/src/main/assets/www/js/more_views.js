@@ -171,16 +171,16 @@
   // ======================================================================
   // REPORTS
   // ======================================================================
-  ui.reports = ui.reports || { date: todayStr(), data: null, daily: [], sales: [], loading: false, error: '', loadedKey: '' };
+  ui.reports = ui.reports || { date: todayStr(), data: null, daily: [], sales: [], loading: false, error: '', loadedKey: '', live: false };
 
   function ensureReports(force) {
     const r = ui.reports;
-    const key = r.date;
+    const key = r.date + (r.live ? '|live' : '');
     if (!force && (r.loading || r.loadedKey === key)) return;
     r.loading = true; r.error = '';
     const from = addDays(r.date, -6);
     Promise.all([
-      api.rawRequest('GET', `/api/reports/x?date=${encodeURIComponent(r.date)}`),
+      api.rawRequest('GET', `/api/reports/x?date=${encodeURIComponent(r.date)}${r.live ? '&live=1' : ''}`),
       api.rawRequest('GET', `/api/reports/daily?from=${from}&to=${encodeURIComponent(r.date)}`),
       api.rawRequest('GET', `/api/reports/sales?date=${encodeURIComponent(r.date)}`),
     ]).then(([x, daily, sales]) => {
@@ -225,8 +225,9 @@
     return `
       <div class="reports-view">
         ${head}
-        ${d.archived ? `<div class="z-banner">🔒 Z-report closed ${esc(fmtClock(d.closed_at))} by ${esc(d.closed_by)} · archived snapshot for ${esc(d.date)}</div>`
-          : `<div class="z-banner live">🟢 Live X-reading for ${esc(d.date)} — not yet closed${d.open_orders.count ? ` · ${d.open_orders.count} open bill(s) worth ${money(d.open_orders.total_centavos)} not included` : ''}</div>`}
+        ${d.archived
+          ? `<div class="z-banner">🔒 Z-report closed ${esc(fmtClock(d.closed_at))} by ${esc(d.closed_by)} · archived snapshot for ${esc(d.date)} <button class="link-btn" onclick="Cafe.reports.showLive()">Show live X-reading</button></div>`
+          : `<div class="z-banner live">🟢 Live X-reading for ${esc(d.date)} — not yet closed${d.open_orders.count ? ` · ${d.open_orders.count} open bill(s) worth ${money(d.open_orders.total_centavos)} not included` : ''}${r.live ? ' <button class="link-btn" onclick="Cafe.reports.showArchived()">Show archived Z-report</button>' : ''}</div>`}
         <div class="rep-stats">
           ${stat('Net sales', money(s.net_sales_centavos), 'primary')}
           ${stat('Orders', s.orders_count)}
@@ -355,8 +356,10 @@
 
   const reports = {
     ensure: ensureReports,
-    setDate(date) { if (!date) return; ui.reports.date = date; ui.reports.loadedKey = ''; Cafe.render(); },
+    setDate(date) { if (!date) return; ui.reports.date = date; ui.reports.live = false; ui.reports.loadedKey = ''; ui.reports.data = null; ui.reports.loading = false; Cafe.render(); },
     refresh() { ui.reports.loadedKey = ''; ui.reports.data = null; ui.reports.loading = false; ensureReports(true); Cafe.render(); },
+    showLive() { ui.reports.live = true; ui.reports.loadedKey = ''; ui.reports.data = null; ui.reports.loading = false; ensureReports(true); Cafe.render(); },
+    showArchived() { ui.reports.live = false; ui.reports.loadedKey = ''; ui.reports.data = null; ui.reports.loading = false; ensureReports(true); Cafe.render(); },
     async export(format, type) {
       const date = ui.reports.date;
       try {
@@ -385,6 +388,7 @@
         const resp = await api.rawRequest('POST', '/api/reports/z', { date: d.date });
         if (!resp.ok) throw new Error((resp.data && resp.data.message) || 'Close day failed');
         toast(`Z-report archived for ${d.date}`, 'success', 2600);
+        ui.reports.live = false;
         reports.refresh();
       } catch (e) { toast(e.message, 'error'); }
     },
@@ -493,7 +497,9 @@
             <td>${p.station === 'kitchen' ? '🍳 Kitchen' : p.station === 'none' ? '—' : '☕ Bar'}</td>
             <td><small>${(p.modifier_group_ids || []).map((g) => esc(groupName[g] || '?')).join(', ') || '—'}</small></td>
             <td>${p.is_active ? '<span class="pill ok">Active</span>' : '<span class="pill off">Hidden</span>'}</td>
-            <td class="row-actions"><button class="mini-btn" onclick="Cafe.admin.productModal(${p.id})">Edit</button><button class="mini-btn danger" onclick="Cafe.admin.deleteProduct(${p.id})">${p.is_active ? 'Hide' : 'Delete'}</button></td>
+            <td class="row-actions"><button class="mini-btn" onclick="Cafe.admin.productModal(${p.id})">Edit</button>${p.is_active
+              ? `<button class="mini-btn danger" onclick="Cafe.admin.deleteProduct(${p.id})">Hide</button>`
+              : `<button class="mini-btn" onclick="Cafe.admin.restoreProduct(${p.id})">Restore</button>`}</td>
           </tr>`).join('')}</tbody></table></div>`;
     } else if (view === 'categories') {
       inner = `
@@ -707,9 +713,12 @@
     },
     async deleteProduct(id) {
       const p = (ui.admin.menu.products || []).find((x) => x.id === id);
-      const ok = await confirmDialog({ title: p && p.is_active ? 'Hide product?' : 'Remove product?', message: `“${esc(p ? p.name : '')}” ${p && p.is_active ? 'will be hidden from the menu. Past sales are kept.' : 'will be removed from the menu. Past sales are kept.'}`, okLabel: p && p.is_active ? 'Hide' : 'Delete', danger: true });
+      const ok = await confirmDialog({ title: 'Hide product?', message: `“${esc(p ? p.name : '')}” will be hidden from the order screens. Past sales are kept and you can restore it here anytime.`, okLabel: 'Hide product', danger: true });
       if (!ok) return;
-      try { await admin.apiCall('DELETE', `/api/admin/products/${id}`); toast('Product updated', 'success', 1500); await adminReload(); } catch (e) { toast(e.message, 'error'); }
+      try { await admin.apiCall('DELETE', `/api/admin/products/${id}`); toast('Product hidden from the menu', 'success', 1600); await adminReload(); } catch (e) { toast(e.message, 'error'); }
+    },
+    async restoreProduct(id) {
+      try { await admin.apiCall('PATCH', `/api/admin/products/${id}`, { is_active: true }); toast('Product restored to the menu', 'success', 1600); await adminReload(); } catch (e) { toast(e.message, 'error'); }
     },
 
     // ---- menu: categories
