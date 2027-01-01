@@ -59,7 +59,17 @@ def open_pos_window(url: str) -> None:
     webbrowser.open(url)
 
 
+def _ensure_utf8_console() -> None:
+    """Make sure box-drawing characters / accents print on Windows consoles & pipes."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 - not a TextIOWrapper / already fine
+            pass
+
+
 def main() -> None:
+    _ensure_utf8_console()
     parser = argparse.ArgumentParser(description="CafePOS — coffee shop point of sale")
     parser.add_argument("--host", default="0.0.0.0", help="bind address (default 0.0.0.0 = reachable by tablets on the LAN)")
     parser.add_argument("--port", type=int, default=8090)

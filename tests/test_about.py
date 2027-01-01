@@ -68,7 +68,13 @@ def test_about_text_cli_block():
 
 
 def test_run_py_about_flag_prints_credits():
-    proc = subprocess.run([sys.executable, str(ROOT / "run.py"), "--about"], capture_output=True, text=True, timeout=30, cwd=str(ROOT))
+    # Windows pipes default to cp1252 — decode the child's UTF-8 output explicitly (the launcher
+    # reconfigures its stdout to UTF-8, including when its output is redirected).
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "run.py"), "--about"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, cwd=str(ROOT),
+        env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"},
+    )
     assert proc.returncode == 0, proc.stderr
     out = " ".join(proc.stdout.replace("│", " ").split())
     assert "Coffee Shop POS" in out and f"Version {VERSION}" in out
