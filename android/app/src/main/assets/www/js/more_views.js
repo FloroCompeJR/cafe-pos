@@ -421,28 +421,70 @@
     if (api.can('staff')) tabs.push(['staff', '👥 Staff']);
     if (api.can('devices')) tabs.push(['devices', '📱 Devices & pairing']);
     if (api.can('settings')) tabs.push(['shop', '🏪 Shop & printers']);
+    if (api.can('settings')) tabs.push(['remote', '📺 Display & remote']);
+    if (api.can('settings')) tabs.push(['backup', '💾 Backup']);
+    if (api.can('settings')) tabs.push(['updates', '🔄 Updates']);
+    if (api.can('settings')) tabs.push(['telegram', '🔔 Telegram']);
     if (api.can('reports')) tabs.push(['audit', '📜 Audit log']);
     return tabs;
   }
 
-  function loadAdminTab(force) {
+  async function loadAdminTab(force) {
     const a = ui.admin; const tab = a.tab;
     if (!force && (a.loading || a.loadedTab === tab)) return;
-    const endpoint = { menu: '/api/admin/menu', tables: '/api/admin/tables', staff: '/api/admin/staff', devices: '/api/devices', shop: '/api/admin/settings', audit: '/api/audit?limit=200' }[tab];
-    if (!endpoint) return;
     a.loading = true; a.error = '';
-    api.rawRequest('GET', endpoint).then((resp) => {
-      a.loading = false;
-      if (!resp.ok) { a.error = (resp.data && resp.data.message) || 'Could not load'; a.loadedTab = tab; Cafe.render(); return; }
-      if (tab === 'menu') a.menu = resp.data;
-      else if (tab === 'tables') a.tables = resp.data.tables;
-      else if (tab === 'staff') a.staff = resp.data.staff;
-      else if (tab === 'devices') a.devices = resp.data.devices;
-      else if (tab === 'shop') a.settings = resp.data;
-      else if (tab === 'audit') a.audit = resp.data.entries;
+    try {
+      if (tab === 'menu') {
+        const r = await api.rawRequest('GET', '/api/admin/menu');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.menu = r.data;
+      } else if (tab === 'tables') {
+        const r = await api.rawRequest('GET', '/api/admin/tables');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.tables = r.data.tables;
+      } else if (tab === 'staff') {
+        const r = await api.rawRequest('GET', '/api/admin/staff');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.staff = r.data.staff;
+      } else if (tab === 'devices') {
+        const r = await api.rawRequest('GET', '/api/devices');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.devices = r.data.devices;
+      } else if (tab === 'shop') {
+        const r = await api.rawRequest('GET', '/api/admin/settings');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.settings = r.data;
+      } else if (tab === 'audit') {
+        const r = await api.rawRequest('GET', '/api/audit?limit=200');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.audit = r.data.entries;
+      } else if (tab === 'remote') {
+        const [s, info] = await Promise.all([api.rawRequest('GET', '/api/admin/settings'), api.rawRequest('GET', '/api/info')]);
+        if (!s.ok) throw new Error((s.data && s.data.message) || 'Could not load');
+        a.settings = s.data; a.info = info.ok ? info.data : null;
+      } else if (tab === 'backup') {
+        const r = await api.rawRequest('GET', '/api/admin/backups');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.backups = r.data;
+      } else if (tab === 'updates') {
+        const [chk, st] = await Promise.all([api.rawRequest('GET', '/api/updates/check'), api.rawRequest('GET', '/api/updates/status')]);
+        if (!chk.ok) throw new Error((chk.data && chk.data.message) || 'Could not check for updates');
+        a.update = chk.data; a.updateStatus = st.ok ? st.data : null;
+      } else if (tab === 'telegram') {
+        const r = await api.rawRequest('GET', '/api/admin/notifications');
+        if (!r.ok) throw new Error((r.data && r.data.message) || 'Could not load');
+        a.telegram = r.data;
+      } else {
+        a.loading = false; return;
+      }
       a.loadedTab = tab;
+    } catch (e) {
+      a.error = e.message || 'No connection to the main POS';
+      a.loadedTab = tab;
+    } finally {
+      a.loading = false;
       Cafe.render();
-    }).catch(() => { a.loading = false; a.error = 'No connection to the main POS'; Cafe.render(); });
+    }
   }
 
   async function adminReload() {
@@ -460,7 +502,8 @@
     if (!tabs.some(([k]) => k === a.tab)) a.tab = tabs.length ? tabs[0][0] : 'menu';
     loadAdminTab(false);
     let body = '';
-    if (a.loading && !({ menu: a.menu, tables: a.tables, staff: a.staff, devices: a.devices, shop: a.settings, audit: a.audit }[a.tab])) {
+    const loaded = { menu: a.menu, tables: a.tables, staff: a.staff, devices: a.devices, shop: a.settings, remote: a.settings, backup: a.backups, updates: a.update, telegram: a.telegram, audit: a.audit }[a.tab];
+    if (a.loading && !loaded) {
       body = '<div class="empty-state big">Loading…</div>';
     } else if (a.error) {
       body = `<div class="empty-state big">${esc(a.error)}</div>`;
@@ -469,11 +512,214 @@
     else if (a.tab === 'staff') body = adminStaffHtml(a.staff || []);
     else if (a.tab === 'devices') body = adminDevicesHtml(a.devices || []);
     else if (a.tab === 'shop') body = adminShopHtml(a.settings);
+    else if (a.tab === 'remote') body = adminRemoteHtml(a.settings, a.info);
+    else if (a.tab === 'backup') body = adminBackupHtml(a.backups);
+    else if (a.tab === 'updates') body = adminUpdatesHtml(a.update, a.updateStatus);
+    else if (a.tab === 'telegram') body = adminTelegramHtml(a.telegram);
     else if (a.tab === 'audit') body = adminAuditHtml(a.audit || []);
     return `
       <div class="admin-view">
         <div class="admin-tabs">${tabs.map(([k, label]) => `<button class="chip ${a.tab === k ? 'active' : ''}" onclick="Cafe.admin.setTab('${k}')">${label}</button>`).join('')}</div>
         ${body}
+      </div>`;
+  }
+
+  // ------------------------------------------------- new admin tabs: remote / backup / updates / telegram
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  async function authDownload(path, fallbackName) {
+    try {
+      const headers = {};
+      if (api.state.conn && api.state.conn.deviceToken) headers['X-Device-Token'] = api.state.conn.deviceToken;
+      if (api.state.staff && api.state.staff.token) headers['X-Staff-Token'] = api.state.staff.token;
+      const resp = await fetch(api.apiUrl(path), { headers });
+      if (!resp.ok) {
+        let msg = `Download failed (${resp.status})`;
+        try { msg = (await resp.json()).message || msg; } catch (e) { /* ignore */ }
+        throw new Error(msg);
+      }
+      const blob = await resp.blob();
+      const cd = resp.headers.get('Content-Disposition') || '';
+      const m = cd.match(/filename="?([^"]+)"?/);
+      downloadBlob(m ? m[1] : (fallbackName || 'download.bin'), blob);
+      return true;
+    } catch (e) { toast(e.message || 'Download failed', 'error', 3500); return false; }
+  }
+
+  function displayLink(settings, info) {
+    const st = settings || {};
+    const path = (st.display && st.display.url_path) || '/display';
+    let base = '';
+    if (info && Array.isArray(info.lan_urls)) {
+      base = info.lan_urls.find((u) => !/127\.0\.0\.1|localhost/.test(u)) || info.lan_urls[0] || '';
+    }
+    if (!base) base = location.origin;
+    return base.replace(/\/+$/, '') + path;
+  }
+
+  function adminRemoteHtml(s, info) {
+    if (!s) return '';
+    const d = s.display || {}; const v = s.vnc || {};
+    const link = displayLink(s, info);
+    return `
+      <div class="rep-grid">
+        <section class="rep-card span-2">
+          <h3>📺 Customer display (second screen)</h3>
+          <p class="admin-note" style="margin-top:0">Show customers their order live on a second monitor, TV or tablet browser. When staff open a bill or start checkout, the bill (items, modifiers, running total) appears automatically; after payment it shows a thank-you screen with the change due.</p>
+          <label class="check-row" style="margin-top:8px"><input type="checkbox" id="set-customer_display_enabled" ${d.enabled ? 'checked' : ''}> Enable customer display</label>
+          <div class="display-url-box">
+            <code id="disp-url">${esc(link)}</code>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="Cafe.admin.copyDisplayUrl()">📋 Copy link</button>
+            <a class="btn btn-ghost btn-sm" href="${esc(d.url_path || '/display')}" target="_blank" rel="noopener">Open on this device</a>
+            ${d.enabled ? `<button class="btn btn-ghost btn-sm" type="button" onclick="Cafe.admin.rotateDisplayKey()">🔄 New link</button>` : ''}
+          </div>
+          <div class="settings-grid" style="margin-top:6px">
+            <div class="span-2"><label class="field-label" for="set-display_welcome_text">Welcome screen text (when idle)</label><input class="input" id="set-display_welcome_text" maxlength="200" value="${esc(d.welcome_text || '')}"></div>
+            <div class="span-2"><label class="field-label" for="set-display_thankyou_text">Thank-you text (after payment)</label><input class="input" id="set-display_thankyou_text" maxlength="200" value="${esc(d.thankyou_text || '')}"></div>
+            <div><label class="field-label" for="set-display_thanks_seconds">Thank-you screen duration (seconds)</label><input class="input" id="set-display_thanks_seconds" type="number" min="3" max="120" value="${d.thanks_seconds || 15}"></div>
+          </div>
+          <div class="admin-toolbar" style="margin-top:12px"><button class="btn btn-primary" type="button" onclick="Cafe.admin.saveDisplaySettings()">💾 Save customer display</button></div>
+          <p class="admin-note">Tip: on the display device open the link in fullscreen (F11). The link contains a secret key — anyone on the shop Wi-Fi with the link sees only the current bill; use “New link” to revoke it.</p>
+        </section>
+
+        <section class="rep-card span-2">
+          <h3>🖥️ Remote screen (VNC over LAN)</h3>
+          <p class="admin-note" style="margin-top:0">Control this main POS computer from any browser on the shop Wi-Fi. CafePOS connects to a VNC server running on this PC (for example <b>TightVNC</b> or <b>UltraVNC</b> on Windows, set to allow loopback connections, default port 5900; or macOS Screen Sharing). Only an <b>Admin</b> or <b>Manager</b> PIN can open the remote screen at <code>/vnc</code>.</p>
+          <label class="check-row" style="margin-top:8px"><input type="checkbox" id="set-vnc_enabled" ${v.enabled ? 'checked' : ''}> Enable remote screen (VNC) access</label>
+          <div class="settings-grid" style="margin-top:6px">
+            <div><label class="field-label" for="set-vnc_host">VNC server host</label><input class="input" id="set-vnc_host" maxlength="120" value="${esc(v.host || '127.0.0.1')}" placeholder="127.0.0.1"></div>
+            <div><label class="field-label" for="set-vnc_port">VNC port</label><input class="input" id="set-vnc_port" type="number" min="1" max="65535" value="${v.port || 5900}"></div>
+          </div>
+          <div class="admin-toolbar" style="margin-top:12px">
+            <button class="btn btn-primary" type="button" onclick="Cafe.admin.saveVncSettings()">💾 Save remote screen settings</button>
+            <button class="btn btn-secondary" type="button" onclick="Cafe.admin.testVnc()">🔌 Test VNC connection</button>
+            <a class="btn btn-ghost" href="/vnc" target="_blank" rel="noopener">Open remote screen page →</a>
+          </div>
+          <div id="vnc-test-result" class="admin-note" style="margin-top:4px"></div>
+        </section>
+      </div>`;
+  }
+
+  function adminBackupHtml(b) {
+    if (!b) return '';
+    const rows = (b.backups || []).map((x) => `<tr>
+        <td><b>${esc(x.name)}</b></td><td>${esc(x.created_at || '')}</td><td class="num">${fmtBytes(x.size_bytes)}</td>
+        <td class="row-actions"><button class="mini-btn" type="button" onclick="Cafe.admin.downloadBackup('${esc(x.name)}')">⬇ Download</button></td></tr>`).join('');
+    return `
+      <div class="rep-grid">
+        <section class="rep-card span-2">
+          <h3>💾 Automatic database backup</h3>
+          <p class="admin-note" style="margin-top:0">CafePOS makes a consistent snapshot of the database on a schedule (safe while the shop is open). Old backups are pruned automatically. Backups live in <code>${esc(b.dir || '')}</code> — download a copy regularly to a USB drive or cloud folder to protect against disk failure.</p>
+          <label class="check-row" style="margin-top:8px"><input type="checkbox" id="set-backup_enabled" ${b.enabled ? 'checked' : ''}> Automatic backups enabled</label>
+          <div class="settings-grid" style="margin-top:6px">
+            <div><label class="field-label" for="set-backup_interval_minutes">Backup every (minutes)</label><input class="input" id="set-backup_interval_minutes" type="number" min="1" max="1440" value="${b.interval_minutes}"></div>
+            <div><label class="field-label" for="set-backup_keep">Keep newest backups</label><input class="input" id="set-backup_keep" type="number" min="1" max="100" value="${b.keep}"></div>
+          </div>
+          <div class="admin-toolbar" style="margin-top:12px">
+            <button class="btn btn-primary" type="button" onclick="Cafe.admin.saveBackupSettings()">💾 Save backup settings</button>
+            <button class="btn btn-secondary" type="button" onclick="Cafe.admin.backupNow()">💾 Back up now</button>
+          </div>
+          <div class="admin-note">Last backup: ${b.last_backup_at ? `<b>${esc(b.last_backup_at)}</b> (${esc(b.last_backup_file || '')})` : '<b>never yet</b>'} · ${(b.backups || []).length} backup(s) stored</div>
+        </section>
+        <section class="rep-card span-2">
+          <h3>📦 Stored backups</h3>
+          ${rows ? `<div class="table-wrap"><table class="admin-table"><thead><tr><th>File</th><th>Created</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state small">No backups yet — press “Back up now” or wait for the automatic schedule.</div>'}
+          <p class="admin-note">To restore: stop CafePOS, copy the chosen backup file over <code>cafepos.db</code> in the data folder (remove <code>cafepos.db-wal</code> / <code>-shm</code> if present), then start CafePOS again.</p>
+        </section>
+      </div>`;
+  }
+
+  function adminUpdatesHtml(up, st) {
+    up = up || {}; st = st || {};
+    const current = up.current || (st && st.current) || '';
+    const dl = st.download || {};
+    const canInstall = !!st.can_auto_install;
+    let statusCard = '';
+    if (up.error) {
+      statusCard = `<div class="update-card err"><b>⚠️ ${esc(up.error)}</b><div class="muted">Check the internet connection on the main POS and that the repository name is correct (currently ${esc(up.repo || '')}). You can still download updates manually from GitHub.</div></div>`;
+    } else if (up.latest) {
+      const avail = !!up.update_available;
+      statusCard = `<div class="update-card ${avail ? 'avail' : 'ok'}">
+          <div class="update-card-head"><div><b>${avail ? `🎉 Update available: v${esc(up.latest)}` : `✅ You're up to date (v${esc(up.current)})`}</b>
+            <div class="muted">Latest release checked ${esc(up.checked_at || '')}${up.cached ? ' (cached)' : ''} · published ${esc((up.published_at || '').slice(0, 10))}</div></div>
+            ${up.html_url ? `<a class="btn btn-ghost btn-sm" href="${esc(up.html_url)}" target="_blank" rel="noopener">Open on GitHub ↗</a>` : ''}</div>
+          ${avail && up.notes ? `<pre class="update-notes">${esc(up.notes)}</pre>` : ''}
+          ${avail ? `<div class="admin-toolbar" style="margin-top:10px">
+              ${canInstall ? `<button class="btn btn-primary" type="button" onclick="Cafe.admin.installUpdate()">⬇️ Download &amp; install v${esc(up.latest)}</button>` : `<span class="muted">Automatic install works in the packaged Windows app (CafePOS.exe). Here you can download the release files:</span>`}
+            </div>` : ''}
+          ${(up.assets || []).length ? `<div class="table-wrap" style="margin-top:10px"><table class="admin-table"><thead><tr><th>Release file</th><th class="num">Size</th><th></th></tr></thead><tbody>
+              ${up.assets.map((a) => `<tr><td><b>${esc(a.name)}</b></td><td class="num">${fmtBytes(a.size)}</td><td class="row-actions"><button class="mini-btn" type="button" onclick="Cafe.admin.downloadUpdate('${esc(a.name)}')">⬇ Download</button></td></tr>`).join('')}
+            </tbody></table></div>` : ''}
+        </div>`;
+    }
+    if (dl.status && dl.status !== 'idle') {
+      const cls = dl.status === 'error' ? 'err' : dl.status === 'done' ? 'ok' : '';
+      statusCard += `<div class="update-card ${cls}"><b>${dl.status === 'done' ? `✅ Downloaded ${esc(dl.asset)} (${fmtBytes(dl.done_bytes)})` : dl.status === 'error' ? `❌ Download failed: ${esc(dl.error || '')}` : `⏳ Downloading ${esc(dl.asset)}… ${fmtBytes(dl.done_bytes)} / ${fmtBytes(dl.total_bytes)}`}</b>
+        <div class="muted">Files are saved in the data folder under <code>updates/</code>.</div></div>`;
+    }
+    if (Cafe.ui && ui.admin && ui.admin.updateMsg) {
+      statusCard += `<div class="update-card ok"><b>🔄 ${esc(ui.admin.updateMsg)}</b><div class="muted">This page will reconnect automatically once the new version is running.</div></div>`;
+    }
+    return `
+      <div class="rep-grid">
+        <section class="rep-card span-2">
+          <h3>🔄 Push updates from GitHub</h3>
+          <p class="admin-note" style="margin-top:0">CafePOS checks the GitHub Releases of <b>${esc(up.repo || '')}</b> for a newer version. If one is available, the packaged Windows app can download it, close, swap its program files and restart — your database, menu and settings are kept. Tablets: install the new <code>CafePOS-Tablet-vX.Y.Z.apk</code> from the same release page.</p>
+          <div class="update-version-row">
+            <span class="pill info">Current version v${esc(current)}</span>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="Cafe.admin.checkUpdates(true)">⟳ Check for updates now</button>
+            ${up.repo ? `<a class="btn btn-ghost btn-sm" href="https://github.com/${esc(up.repo)}/releases" target="_blank" rel="noopener">All releases on GitHub ↗</a>` : ''}
+          </div>
+          ${statusCard || '<div class="empty-state small">Press “Check for updates now” to look for a new version.</div>'}
+        </section>
+      </div>`;
+  }
+
+  function adminTelegramHtml(data) {
+    if (!data) return '';
+    const t = data.telegram || {}; const queue = data.queue || [];
+    const rows = queue.map((q) => `<tr>
+        <td><small>${esc((q.created_at || '').slice(5, 16))}</small></td>
+        <td><span class="pill ${q.kind === 'sale' ? 'ok' : q.kind === 'void' ? 'warn' : 'info'}">${esc(q.kind)}</span></td>
+        <td><span class="pill ${q.status === 'sent' ? 'ok' : q.status === 'failed' ? 'warn' : 'off'}">${esc(q.status)}</span>${q.attempts ? ` <small class="muted">×${q.attempts}</small>` : ''}</td>
+        <td><small>${esc((q.text || '').replace(/\n/g, ' · ').slice(0, 140))}${q.last_error ? `<br><span class="tg-error">${esc(q.last_error)}</span>` : ''}</small></td></tr>`).join('');
+    return `
+      <div class="rep-grid">
+        <section class="rep-card span-2">
+          <h3>🔔 Telegram bot notifications</h3>
+          <p class="admin-note" style="margin-top:0">Get a Telegram message for every <b>new order</b>, every <b>completed sale</b> and every <b>void/comp</b> — on your phone, wherever you are. Messages are queued offline and sent automatically with retries when the internet is available.
+          <br>Setup: in Telegram talk to <b>@BotFather</b> → <code>/newbot</code> → copy the bot token. Send any message to your new bot (or add it to a group), then find your numeric <b>chat id</b> (e.g. via @userinfobot or <code>getUpdates</code>). Paste both below and press “Send test message”.</p>
+          <label class="check-row" style="margin-top:8px"><input type="checkbox" id="tg-enabled" ${t.enabled ? 'checked' : ''}> Enable Telegram notifications</label>
+          <div class="settings-grid" style="margin-top:6px">
+            <div><label class="field-label" for="tg-token">Bot token ${t.has_token ? `<small class="muted">(saved ${esc(t.token_hint || '')} — leave blank to keep)</small>` : ''}</label>
+              <input class="input" id="tg-token" type="password" autocomplete="off" placeholder="${t.has_token ? '•••••••• (saved — type to replace)' : '123456789:AA…'}">
+            </div>
+            <div><label class="field-label" for="tg-chat">Chat ID <small class="muted">(user, group or channel e.g. -1001234567890)</small></label><input class="input" id="tg-chat" maxlength="64" value="${esc(t.chat_id || '')}" placeholder="-1001234567890"></div>
+          </div>
+          <div class="tg-events">
+            <label class="check-row"><input type="checkbox" id="tg-on_order" ${t.on_order ? 'checked' : ''}> 🧾 New order opened</label>
+            <label class="check-row"><input type="checkbox" id="tg-on_sale" ${t.on_sale ? 'checked' : ''}> ✅ Sale completed (with items, total, payment, change)</label>
+            <label class="check-row"><input type="checkbox" id="tg-on_void" ${t.on_void ? 'checked' : ''}> ⚠️ Void / comp item or voided bill</label>
+          </div>
+          <details class="tg-advanced"><summary>Advanced: Telegram API base URL</summary>
+            <label class="field-label" for="tg-api">API base (default https://api.telegram.org)</label>
+            <input class="input" id="tg-api" value="${esc(t.api_base || 'https://api.telegram.org')}">
+          </details>
+          <div class="admin-toolbar" style="margin-top:12px">
+            <button class="btn btn-primary" type="button" onclick="Cafe.admin.saveTelegram()">💾 Save Telegram settings</button>
+            <button class="btn btn-secondary" type="button" onclick="Cafe.admin.testTelegram()">📨 Send test message</button>
+            ${t.has_token ? `<button class="btn btn-ghost" type="button" onclick="Cafe.admin.clearTelegramToken()">Remove token</button>` : ''}
+          </div>
+        </section>
+        <section class="rep-card span-2">
+          <h3>📨 Recent notifications</h3>
+          ${rows ? `<div class="table-wrap"><table class="admin-table"><thead><tr><th>When</th><th>Type</th><th>Status</th><th>Message</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state small">Nothing queued yet. New orders and sales will show up here as soon as notifications are enabled.</div>'}
+        </section>
       </div>`;
   }
 
@@ -661,8 +907,165 @@
 
   const admin = {
     reload: adminReload,
-    setTab(tab) { ui.admin.tab = tab; ui.admin.error = ''; Cafe.render(); },
+    setTab(tab) { ui.admin.tab = tab; ui.admin.error = ''; ui.admin.updateMsg = ''; Cafe.render(); },
     setMenuView(v) { ui.admin.menuView = v; rerenderAdmin(); },
+
+    // ---- customer display + remote screen (VNC)
+    async saveDisplaySettings() {
+      const body = {
+        customer_display_enabled: readChecked('set-customer_display_enabled'),
+        display_welcome_text: readVal('set-display_welcome_text'),
+        display_thankyou_text: readVal('set-display_thankyou_text'),
+        display_thanks_seconds: parseInt(readVal('set-display_thanks_seconds'), 10) || 15,
+      };
+      try {
+        const res = await admin.apiCall('PUT', '/api/admin/settings', body);
+        ui.admin.settings = res; ui.admin.loadedTab = ui.admin.tab;
+        toast('Customer display settings saved', 'success', 1800);
+        Cafe.render();
+      } catch (e) { toast(e.message, 'error', 3500); }
+    },
+    copyDisplayUrl() {
+      const el = document.getElementById('disp-url');
+      const text = el ? el.textContent : '';
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast('Display link copied to clipboard', 'success', 1600)).catch(() => toast(text, 'info', 4500));
+      } else { toast(text, 'info', 4500); }
+    },
+    async rotateDisplayKey() {
+      const ok = await confirmDialog({ title: 'Generate a new display link?', message: 'The current customer display link stops working immediately. Update the browser/tablet showing the customer display with the new link.', okLabel: 'Generate new link', danger: true });
+      if (!ok) return;
+      try {
+        await admin.apiCall('POST', '/api/admin/display/rotate-key', {});
+        toast('New display link generated', 'success', 1800);
+        ui.admin.loadedTab = null;
+        await adminReload();
+      } catch (e) { toast(e.message, 'error'); }
+    },
+    async saveVncSettings() {
+      const body = { vnc_enabled: readChecked('set-vnc_enabled'), vnc_host: readVal('set-vnc_host').trim(), vnc_port: parseInt(readVal('set-vnc_port'), 10) || 5900 };
+      try {
+        const res = await admin.apiCall('PUT', '/api/admin/settings', body);
+        ui.admin.settings = res; ui.admin.loadedTab = ui.admin.tab;
+        toast('Remote screen settings saved', 'success', 1800);
+        Cafe.render();
+      } catch (e) { toast(e.message, 'error', 3500); }
+    },
+    async testVnc() {
+      const el = document.getElementById('vnc-test-result');
+      try {
+        const res = await admin.apiCall('POST', '/api/remote/test', { host: readVal('set-vnc_host').trim(), port: parseInt(readVal('set-vnc_port'), 10) || 5900 });
+        if (el) el.innerHTML = res.ok
+          ? `✅ A VNC server answered at <b>${esc(res.host)}:${res.port}</b>. Save settings, then open the remote screen page.`
+          : `❌ Could not reach <b>${esc(res.host)}:${res.port}</b> — ${esc(res.error || 'connection refused')}. Make sure the VNC server is running and allows loopback/LAN connections.`;
+        toast(res.ok ? 'VNC server reachable' : 'VNC server not reachable', res.ok ? 'success' : 'error', 2200);
+      } catch (e) { toast(e.message, 'error', 3500); }
+    },
+
+    // ---- backups
+    async saveBackupSettings() {
+      const body = { backup_enabled: readChecked('set-backup_enabled'), backup_interval_minutes: parseInt(readVal('set-backup_interval_minutes'), 10) || 60, backup_keep: parseInt(readVal('set-backup_keep'), 10) || 14 };
+      try {
+        await admin.apiCall('PUT', '/api/admin/settings', body);
+        toast('Backup settings saved', 'success', 1800);
+        ui.admin.loadedTab = null;
+        await adminReload();
+      } catch (e) { toast(e.message, 'error', 3500); }
+    },
+    async backupNow() {
+      try {
+        const res = await admin.apiCall('POST', '/api/admin/backups', {});
+        ui.admin.backups = res; ui.admin.loadedTab = 'backup';
+        toast(`Backup created: ${res.created.name} (${fmtBytes(res.created.size_bytes)})`, 'success', 2600);
+        Cafe.render();
+      } catch (e) { toast(e.message, 'error', 3500); }
+    },
+    async downloadBackup(name) {
+      await authDownload(`/api/admin/backups/${encodeURIComponent(name)}`, name);
+    },
+
+    // ---- updates
+    async checkUpdates(force) {
+      toast('Checking GitHub for updates…', 'info', 1500);
+      try {
+        const [chk, st] = await Promise.all([
+          admin.apiCall('GET', `/api/updates/check?force=${force ? 1 : 0}`),
+          admin.apiCall('GET', '/api/updates/status'),
+        ]);
+        ui.admin.update = chk; ui.admin.updateStatus = st; ui.admin.loadedTab = 'updates'; ui.admin.error = '';
+        if (chk.error) toast(chk.error, 'error', 4200);
+        else if (chk.update_available) toast(`Update available: v${chk.latest}`, 'success', 2600);
+        else toast(`You're on the latest version (v${chk.current})`, 'success', 2200);
+      } catch (e) { toast(e.message, 'error', 3500); }
+      Cafe.render();
+    },
+    async downloadUpdate(assetName) {
+      try {
+        toast(`Downloading ${assetName || 'update'}…`, 'info', 2200);
+        const res = await admin.apiCall('POST', '/api/updates/download', assetName ? { asset_name: assetName } : {});
+        toast(`Downloaded ${res.asset} (${fmtBytes(res.size_bytes)}) to the updates folder`, 'success', 3200);
+        try { ui.admin.updateStatus = await admin.apiCall('GET', '/api/updates/status'); } catch (e) { /* ignore */ }
+      } catch (e) { toast(e.message, 'error', 4500); }
+      ui.admin.loadedTab = 'updates';
+      Cafe.render();
+    },
+    async installUpdate() {
+      const up = ui.admin.update || {};
+      const ok = await confirmDialog({
+        title: `Install CafePOS v${up.latest || ''}?`,
+        message: 'CafePOS will download the update, close itself, replace the program files and start again. Your database, menu and settings are <b>not touched</b>. Tablets are updated separately with the new APK from the release page.',
+        okLabel: 'Download & install',
+      });
+      if (!ok) return;
+      try {
+        toast('Starting update…', 'info', 2200);
+        const res = await admin.apiCall('POST', '/api/updates/install', {});
+        ui.admin.updateMsg = res.message || 'Update is being installed — CafePOS will restart in a few seconds.';
+        ui.admin.loadedTab = 'updates';
+        Cafe.render();
+      } catch (e) { toast(e.message, 'error', 5000); }
+    },
+
+    // ---- Telegram
+    async saveTelegram() {
+      const body = {
+        telegram_enabled: readChecked('tg-enabled'),
+        telegram_chat_id: readVal('tg-chat').trim(),
+        telegram_api_base: readVal('tg-api').trim() || 'https://api.telegram.org',
+        telegram_on_order: readChecked('tg-on_order'),
+        telegram_on_sale: readChecked('tg-on_sale'),
+        telegram_on_void: readChecked('tg-on_void'),
+      };
+      const tok = readVal('tg-token').trim();
+      if (tok) body.telegram_bot_token = tok;
+      try {
+        await admin.apiCall('PUT', '/api/admin/settings', body);
+        toast('Telegram settings saved', 'success', 1800);
+        ui.admin.loadedTab = null;
+        await adminReload();
+      } catch (e) { toast(e.message, 'error', 4200); }
+    },
+    async testTelegram() {
+      try {
+        toast('Sending test message…', 'info', 1600);
+        const res = await admin.apiCall('POST', '/api/admin/notifications/test', {});
+        if (res.ok) toast('Test message sent — check your Telegram', 'success', 2800);
+        else toast(`Telegram error: ${res.error || 'unknown error'}`, 'error', 4800);
+        ui.admin.loadedTab = null;
+        await adminReload();
+      } catch (e) { toast(e.message, 'error', 4500); }
+    },
+    async clearTelegramToken() {
+      const ok = await confirmDialog({ title: 'Remove the saved bot token?', message: 'Telegram notifications stop working until you paste a bot token again.', okLabel: 'Remove token', danger: true });
+      if (!ok) return;
+      try {
+        await admin.apiCall('PUT', '/api/admin/settings', { telegram_clear_token: true });
+        toast('Telegram bot token removed', 'success', 1800);
+        ui.admin.loadedTab = null;
+        await adminReload();
+      } catch (e) { toast(e.message, 'error', 3500); }
+    },
     async apiCall(method, path, body, opts = {}) {
       const resp = await api.rawRequest(method, path, body);
       if (!resp.ok) {

@@ -286,3 +286,21 @@ CREATE TABLE IF NOT EXISTS action_log (
     created_at     TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_action_log_created ON action_log(created_at);
+
+-- ---------------------------------------------------------------------------
+-- Outbound notifications (Telegram bot). One row per message; retried by the
+-- background notifier worker until sent or failed (3 attempts).
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notify_queue (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind             TEXT NOT NULL,                 -- order | sale | void | test
+    order_id         INTEGER,
+    text             TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','failed')),
+    attempts         INTEGER NOT NULL DEFAULT 0,
+    last_error       TEXT NOT NULL DEFAULT '',
+    next_attempt_at  TEXT,
+    created_at       TEXT NOT NULL,
+    sent_at          TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_notify_queue_status ON notify_queue(status, next_attempt_at);

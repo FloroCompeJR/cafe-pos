@@ -27,6 +27,36 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "tax_mode": "inclusive",  # inclusive | exclusive | none
     "service_charge_rate": "0",
     "bill_footer": "This is a customer bill, not an official receipt.",
+    # --- customer display (second screen) ---
+    "customer_display_enabled": "0",
+    "customer_display_key": "",
+    "display_welcome_text": "Welcome! Please order at the counter.",
+    "display_thankyou_text": "Thank you for visiting! Please come again.",
+    "display_thanks_seconds": "15",
+    # --- database auto-backup ---
+    "backup_enabled": "1",
+    "backup_interval_minutes": "60",
+    "backup_keep": "14",
+    "last_backup_at": "",
+    "last_backup_file": "",
+    # --- GitHub push updates ---
+    "update_check_enabled": "1",
+    "update_repo": "FloroCompeJR/cafe-pos",
+    "update_api_base": "https://api.github.com",
+    "update_last_check": "",
+    "update_cache_json": "",
+    # --- remote screen (VNC over LAN) ---
+    "vnc_enabled": "0",
+    "vnc_host": "127.0.0.1",
+    "vnc_port": "5900",
+    # --- Telegram bot notifications ---
+    "telegram_enabled": "0",
+    "telegram_bot_token": "",
+    "telegram_chat_id": "",
+    "telegram_on_order": "1",
+    "telegram_on_sale": "1",
+    "telegram_on_void": "1",
+    "telegram_api_base": "https://api.telegram.org",
 }
 
 

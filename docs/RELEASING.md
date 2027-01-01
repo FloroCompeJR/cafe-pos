@@ -74,7 +74,7 @@ python scripts/bump_version.py major --notes "Rewritten checkout"
 python scripts/extract_changelog.py --version 1.2.0   # preview release notes
 ```
 
-> Tip: for a thorough local check before pushing run `python -m pytest -q` (64 tests). Building the Windows exe locally needs Windows: `packaging\build_windows.bat`; CI does it for you otherwise.
+> Tip: for a thorough local check before pushing run `python -m pytest -q` (85 tests). Building the Windows exe locally needs Windows: `packaging\build_windows.bat`; CI does it for you otherwise.
 
 ---
 
@@ -103,6 +103,7 @@ cd android && ./gradlew assembleRelease
 
 | Version | Highlights |
 |---|---|
+| **1.2.0** | Customer display, VNC remote screen over LAN, automatic database backups, GitHub push updates, Day/Warm/Night themes, customizable notification tones, Telegram bot notifications for orders/sales/voids |
 | **1.1.1** | Windows download now ships `allow_firewall.bat` inside the folder; clearer Windows README |
 | **1.1.0** | GitHub Releases automation (APK + Windows ZIP built and attached on every new version), one-command `bump_version.py`, changelog/version tests |
 | **1.0.0** | First release — coffee-shop POS: tables, modifiers, KDS, checkout, printing, reports, tablets with offline queue & LAN discovery |

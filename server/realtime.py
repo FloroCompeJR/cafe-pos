@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import WebSocket
 
@@ -30,10 +30,13 @@ class Hub:
         if ws in self._conns:
             self._conns[ws].update(changes)
 
-    async def broadcast(self, message: dict) -> None:
+    async def broadcast(self, message: dict, where: Callable[[dict], bool] | None = None) -> None:
+        """Send ``message`` to every connection (or those matching ``where(meta)``)."""
         async with self._send_lock:
             dead: list[WebSocket] = []
-            for ws in list(self._conns.keys()):
+            for ws, meta in list(self._conns.items()):
+                if where is not None and not where(meta):
+                    continue
                 try:
                     await asyncio.wait_for(ws.send_json(message), timeout=3.0)
                 except Exception:  # noqa: BLE001 - any send failure means the socket is gone
@@ -41,13 +44,29 @@ class Hub:
             for ws in dead:
                 self._conns.pop(ws, None)
 
+    async def broadcast_display(self, message: dict) -> None:
+        """Customer-display clients only (connections whose meta kind is 'display')."""
+        await self.broadcast(message, where=lambda m: m.get("kind") == "display")
+
     async def send_to(self, ws: WebSocket, message: dict) -> None:
         await ws.send_json(message)
+
+    async def close_displays(self) -> None:
+        dead: list[WebSocket] = []
+        for ws, meta in list(self._conns.items()):
+            if meta.get("kind") == "display":
+                try:
+                    await ws.close(code=4403)
+                except Exception:  # noqa: BLE001
+                    pass
+                dead.append(ws)
+        for ws in dead:
+            self._conns.pop(ws, None)
 
     async def close_device(self, device_id: int) -> None:
         dead: list[WebSocket] = []
         for ws, meta in list(self._conns.items()):
-            if meta.get("device_id") == device_id:
+            if meta.get("device_id") == device_id and meta.get("kind") != "display":
                 try:
                     await ws.close(code=4403)
                 except Exception:  # noqa: BLE001

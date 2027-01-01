@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .config import APP_NAME, PROTOCOL_VERSION, VERSION, RuntimeConfig
@@ -18,13 +18,18 @@ from .discovery import DiscoveryResponder, local_ipv4_addresses, primary_ipv4
 from .errors import ApiError, forbidden, unauthorized
 from .realtime import Hub
 from .services import auth as auth_svc
+from .services import backup as backup_svc
+from .services import display as display_svc
 from .services import menu as menu_svc
+from .services import notifications as notify_svc
 from .services import orders as orders_svc
 from .services import printing as printing_svc
+from .services import remote as remote_svc
 from .services import reports as reports_svc
 from .services import settings as settings_svc
+from .services import updater as updater_svc
 from .services import tables as tables_svc
-from .services.auth import Ctx
+from .services.auth import Ctx, verify_manager_pin
 from .services.seed import seed_demo
 from .services.state import get_snapshot, snapshot
 from .util import now_str
@@ -48,11 +53,50 @@ def create_app(cfg: RuntimeConfig | None = None) -> FastAPI:
     async def _heartbeat(app: FastAPI):
         while True:
             await asyncio.sleep(20)
-            await app.state.hub.broadcast({"type": "ping", "t": now_str()})
+            await app.state.hub.broadcast({"type": "ping", "t": now_str()}, where=lambda m: m.get("kind") != "display")
+
+    async def _backup_loop(app: FastAPI):
+        """Automatic database backups (interval + retention configured in Admin → Backup)."""
+        while True:
+            await asyncio.sleep(15)
+            try:
+                if backup_svc.due_for_backup(app.state.db):
+                    await asyncio.to_thread(backup_svc.run_scheduled_backup_if_due, app.state.db)
+            except Exception:  # noqa: BLE001 - never kill the loop
+                pass
+
+    async def _notify_loop(app: FastAPI):
+        """Telegram notification outbox worker (retries failed sends)."""
+        while True:
+            await asyncio.sleep(3)
+            try:
+                await asyncio.to_thread(notify_svc.process_queue_once, app.state.db)
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def _update_loop(app: FastAPI):
+        """Background check of the latest GitHub release (cached for the Admin → Updates screen)."""
+        await asyncio.sleep(8)
+        while True:
+            try:
+                with app.state.db.read() as conn:
+                    enabled = Database.get_setting(conn, "update_check_enabled", "1") == "1"
+                if enabled:
+                    await asyncio.to_thread(updater_svc.check_for_update, app.state.db, False)
+            except Exception:  # noqa: BLE001
+                pass
+            await asyncio.sleep(6 * 3600)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         tasks = [asyncio.create_task(_heartbeat(app))]
+        if not app.state.cfg.testing:
+            # Background workers only in real runs; tests drive the service functions directly.
+            tasks += [
+                asyncio.create_task(_backup_loop(app)),
+                asyncio.create_task(_notify_loop(app)),
+                asyncio.create_task(_update_loop(app)),
+            ]
         responder = None
         if app.state.cfg.discovery_enabled:
             responder = DiscoveryResponder(
@@ -122,14 +166,18 @@ def create_app(cfg: RuntimeConfig | None = None) -> FastAPI:
         with db.tx() as conn:
             Database.bump_state_rev(conn)
         snap = get_snapshot(db)
-        await hub.broadcast({"type": "state", "rev": snap["rev"], "reason": reason, "snapshot": snap})
+        staff_clients = lambda m: m.get("kind") != "display"  # noqa: E731
+        await hub.broadcast({"type": "state", "rev": snap["rev"], "reason": reason, "snapshot": snap}, where=staff_clients)
+        with db.read() as conn:
+            display_payload = display_svc.build_payload(conn)
+        await hub.broadcast_display({"type": "display", "reason": reason, "state": display_payload})
         if print_jobs:
             with db.read() as conn:
                 rows = conn.execute(
                     "SELECT id, kind, station, order_id, ticket_id, created_at, created_by "
                     "FROM print_jobs WHERE status='pending' ORDER BY id"
                 ).fetchall()
-            await hub.broadcast({"type": "print_jobs", "jobs": [dict(r) for r in rows]})
+            await hub.broadcast({"type": "print_jobs", "jobs": [dict(r) for r in rows]}, where=staff_clients)
 
     def run_action(ctx: Ctx, action_id, action_type: str, fn):
         """Execute ``fn`` once per ``action_id`` (idempotent replay after reconnect)."""
@@ -680,7 +728,7 @@ def create_app(cfg: RuntimeConfig | None = None) -> FastAPI:
         ctx.require("devices")
         online = set()
         for ws, meta in hub._conns.items():  # noqa: SLF001 - read-only inspection
-            if meta.get("device_id"):
+            if meta.get("device_id") and meta.get("kind") != "display":
                 online.add(meta["device_id"])
         devices = auth_svc.list_devices(db)
         for d in devices:
@@ -723,8 +771,277 @@ def create_app(cfg: RuntimeConfig | None = None) -> FastAPI:
     @app.put("/api/admin/settings")
     async def admin_settings_update(payload: dict = Body(...), ctx: Ctx = Depends(authed)):
         ctx.require("settings")
+        with db.read() as conn:
+            old_key = Database.get_setting(conn, "customer_display_key", "")
         result = settings_svc.update_settings(db, ctx, payload)
+        new_key = result["display"]["key"]
+        if not result["display"]["enabled"] or new_key != old_key:
+            await hub.close_displays()
+        if not result["vnc"]["enabled"]:
+            remote_svc.revoke_all()
         await broadcast("settings.updated")
+        return result
+
+    # ======================================================================
+    # Customer display (second screen): public page + live state
+    # ======================================================================
+    @app.get("/display")
+    async def display_page():
+        page = static_dir / "display.html"
+        if not page.exists():
+            raise ApiError(404, "not_found", "Customer display page not found")
+        return FileResponse(str(page), media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    def _check_display_key(key: str | None) -> None:
+        with db.read() as conn:
+            enabled = display_svc.display_enabled(conn)
+            expected = Database.get_setting(conn, "customer_display_key", "")
+        if not enabled:
+            raise forbidden("The customer display is turned off in Admin → Display & remote", "display_disabled")
+        if not expected or not key or str(key) != expected:
+            raise forbidden("Invalid customer display link key", "invalid_display_key")
+
+    @app.get("/api/display/state")
+    async def display_state(key: str | None = Query(default=None)):
+        _check_display_key(key)
+        with db.read() as conn:
+            return display_svc.build_payload(conn)
+
+    @app.websocket("/ws/display")
+    async def display_ws(ws: WebSocket):
+        key = ws.query_params.get("key")
+        try:
+            _check_display_key(key)
+        except ApiError:
+            await ws.close(code=4401)
+            return
+        meta = {"kind": "display", "label": "display"}
+        await hub.connect(ws, meta)
+        try:
+            with db.read() as conn:
+                payload = display_svc.build_payload(conn)
+            await ws.send_json({"type": "display", "state": payload, "reason": "hello"})
+            while True:
+                raw = await ws.receive_text()
+                try:
+                    msg = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(msg, dict) and msg.get("type") == "ping":
+                    await ws.send_json({"type": "pong", "t": now_str()})
+        except WebSocketDisconnect:
+            pass
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            hub.disconnect(ws)
+
+    @app.post("/api/display/follow")
+    async def display_follow(payload: dict = Body(...), ctx: Ctx = Depends(authed)):
+        if not ctx.staff:
+            raise forbidden("Sign in to control the customer display", "forbidden")
+        try:
+            order_id = int(payload.get("order_id"))
+        except (TypeError, ValueError):
+            raise ApiError(422, "invalid_order", "order_id is required")
+        with db.tx() as conn:
+            if not display_svc.display_enabled(conn):
+                return {"ok": False, "enabled": False}
+            display_svc.set_follow(conn, order_id)
+        await broadcast("display.followed")
+        with db.read() as conn:
+            return {"ok": True, "enabled": True, "state": display_svc.build_payload(conn)}
+
+    @app.post("/api/display/clear")
+    async def display_clear(ctx: Ctx = Depends(authed)):
+        if not ctx.staff:
+            raise forbidden("Sign in to control the customer display", "forbidden")
+        with db.tx() as conn:
+            display_svc.set_idle(conn)
+        await broadcast("display.cleared")
+        return {"ok": True}
+
+    @app.post("/api/admin/display/rotate-key")
+    async def display_rotate_key(ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        result = settings_svc.rotate_display_key(db, ctx)
+        await hub.close_displays()
+        await broadcast("settings.updated")
+        return result
+
+    # ======================================================================
+    # Remote screen (VNC) over the LAN: page, session tokens, WebSocket proxy
+    # ======================================================================
+    @app.get("/vnc")
+    async def vnc_page():
+        page = static_dir / "vnc.html"
+        if not page.exists():
+            raise ApiError(404, "not_found", "VNC page not found")
+        return FileResponse(str(page), media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/remote/session")
+    async def remote_session(payload: dict = Body(default={}), ctx: Ctx = Depends(get_ctx)):
+        pin = str(payload.get("pin") or "").strip()
+        actor, role = "", ""
+        if pin:
+            # verify a manager/admin PIN explicitly (device token optional)
+            with db.read() as conn:
+                rows = conn.execute("SELECT * FROM staff WHERE is_active=1 AND role IN ('admin','manager') ORDER BY id").fetchall()
+            from .security import verify_pin
+            match = next((r for r in rows if verify_pin(pin, r["pin_hash"])), None)
+            if not match:
+                raise forbidden("Manager/Admin PIN is incorrect", "invalid_manager_pin")
+            actor, role = match["name"], match["role"]
+        else:
+            if not ctx.staff:
+                raise unauthorized("Sign in with an Admin or Manager PIN to open the remote screen")
+            approval = verify_manager_pin(db, ctx, None)
+            with db.read() as conn:
+                row = conn.execute("SELECT name, role FROM staff WHERE id=?", (approval["approver_id"],)).fetchone()
+            actor, role = (row["name"], row["role"]) if row else (approval["approver"], ctx.staff["role"])
+        return remote_svc.issue_session(db, actor, role)
+
+    @app.post("/api/remote/test")
+    async def remote_test(payload: dict = Body(default={}), ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        with db.read() as conn:
+            cfg = remote_svc.vnc_config(conn)
+        host = str(payload.get("host") or cfg["host"]).strip()
+        try:
+            port = int(payload.get("port") or cfg["port"])
+        except (TypeError, ValueError):
+            raise ApiError(422, "invalid_vnc_port", "VNC port must be a number")
+        ok, error = await asyncio.to_thread(remote_svc.check_tcp, host, port)
+        return {"ok": ok, "error": error, "host": host, "port": port}
+
+    @app.websocket("/vnc/ws")
+    async def vnc_ws(ws: WebSocket):
+        token = ws.query_params.get("token")
+        if not remote_svc.validate_session(token):
+            await ws.close(code=4401)
+            return
+        with db.read() as conn:
+            cfg = remote_svc.vnc_config(conn)
+        if not cfg["enabled"]:
+            await ws.close(code=4403)
+            return
+        try:
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(cfg["host"], cfg["port"]), timeout=4)
+        except Exception:  # noqa: BLE001 - VNC server not running / unreachable
+            await ws.close(code=1011)
+            return
+        await ws.accept()
+
+        async def ws_to_tcp():
+            try:
+                while True:
+                    msg = await ws.receive()
+                    if msg.get("type") == "websocket.disconnect":
+                        break
+                    data = msg.get("bytes")
+                    if data is None and msg.get("text") is not None:
+                        data = msg["text"].encode("latin-1", "ignore")
+                    if data:
+                        writer.write(data)
+                        await writer.drain()
+            except Exception:  # noqa: BLE001
+                pass
+
+        async def tcp_to_ws():
+            try:
+                while True:
+                    data = await reader.read(65536)
+                    if not data:
+                        break
+                    await ws.send_bytes(data)
+            except Exception:  # noqa: BLE001
+                pass
+
+        t1 = asyncio.create_task(ws_to_tcp())
+        t2 = asyncio.create_task(tcp_to_ws())
+        try:
+            await asyncio.wait({t1, t2}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for t in (t1, t2):
+                t.cancel()
+            try:
+                writer.close()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                await ws.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    # ======================================================================
+    # Backups (automatic + manual)
+    # ======================================================================
+    @app.get("/api/admin/backups")
+    async def backups_list(ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        return await asyncio.to_thread(backup_svc.status, db)
+
+    @app.post("/api/admin/backups")
+    async def backups_create(payload: dict = Body(default={}), ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        created = await asyncio.to_thread(backup_svc.create_backup, db, ctx, "manual")
+        status = await asyncio.to_thread(backup_svc.status, db)
+        return {"created": created, **status}
+
+    @app.get("/api/admin/backups/{name}")
+    async def backups_download(name: str, ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        path = backup_svc.resolve_backup(db, name)
+        return FileResponse(str(path), media_type="application/octet-stream", filename=path.name)
+
+    # ======================================================================
+    # Telegram notifications
+    # ======================================================================
+    @app.get("/api/admin/notifications")
+    async def notifications_admin(ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        with db.read() as conn:
+            cfg = settings_svc.admin_view(conn)["telegram"]
+        return {"telegram": cfg, "queue": notify_svc.recent_queue(db)}
+
+    @app.post("/api/admin/notifications/test")
+    async def notifications_test(ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        result = await asyncio.to_thread(notify_svc.send_test, db)
+        with db.tx() as conn:
+            audit(conn, ctx, "telegram_test", "notifications", None, {"ok": result["ok"], "error": result.get("error", "")[:120]})
+        return result
+
+    # ======================================================================
+    # Push updates from GitHub releases
+    # ======================================================================
+    @app.get("/api/updates/check")
+    async def updates_check(force: bool = Query(default=False), ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        return await asyncio.to_thread(updater_svc.check_for_update, db, force)
+
+    @app.get("/api/updates/status")
+    async def updates_status(ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        return updater_svc.update_view(db)
+
+    @app.post("/api/updates/download")
+    async def updates_download(payload: dict = Body(default={}), ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        asset = payload.get("asset_name") or None
+        result = await asyncio.to_thread(updater_svc.download_update, db, asset)
+        with db.tx() as conn:
+            audit(conn, ctx, "update_download_requested", "update", None, {"asset": result.get("asset"), "size_bytes": result.get("size_bytes")})
+        return {"ok": True, "asset": result["asset"], "size_bytes": result["size_bytes"], "release": {
+            k: result["release"].get(k) for k in ("current", "latest", "update_available", "html_url", "repo")
+        }}
+
+    @app.post("/api/updates/install")
+    async def updates_install(payload: dict = Body(default={}), ctx: Ctx = Depends(authed)):
+        ctx.require("settings")
+        result = updater_svc.install_update(db, payload.get("asset_name") or None)
+        with db.tx() as conn:
+            audit(conn, ctx, "update_install_requested", "update", None, {"asset": result.get("asset")})
         return result
 
     # ======================================================================

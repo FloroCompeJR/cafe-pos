@@ -14,8 +14,8 @@ Every new version is built automatically by GitHub Actions and attached to the *
 
 | What | File | Notes |
 |---|---|---|
-| Android order tablet / KDS | `CafePOS-Tablet-v1.1.1.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
-| Windows main POS | `CafePOS-Windows-v1.1.1.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
+| Android order tablet / KDS | `CafePOS-Tablet-v1.2.0.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
+| Windows main POS | `CafePOS-Windows-v1.2.0.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
 | Release notes | on the release page | Extracted from [`docs/CHANGELOG.md`](docs/CHANGELOG.md). |
 
 **Adding features? Every feature update gets a new version and fresh downloads:**
@@ -93,6 +93,18 @@ See **[docs/RELEASING.md](docs/RELEASING.md)** for the full versioning/release g
 
 ---
 
+### Customer display, remote screen, backups, updates, themes, tones & Telegram (v1.2)
+
+- **📺 Customer display (second screen)** — open `/display?key=…` on a spare monitor/TV/tablet: welcome screen, the live bill being taken (items, modifiers, notes, running totals) and a thank-you screen with change due after payment. Enable + copy the link in **Admin → Display & remote**. Details: [docs/FEATURES.md](docs/FEATURES.md#1-customer-display-second-screen).
+- **🖥 Remote screen (VNC over LAN)** — bundled **noVNC** at `/vnc`: an Admin/Manager enters their PIN and controls the main POS PC from any browser on the shop Wi-Fi (works with TightVNC / UltraVNC / macOS Screen Sharing; authenticated WebSocket→TCP proxy, 10-minute sessions).
+- **💾 Automatic database backups** — consistent SQLite snapshots every 60 min (configurable), retention of the newest 14, **Back up now** + one-click download in **Admin → Backup**; restore instructions included.
+- **🔄 Push updates from GitHub** — **Admin → Updates** checks the latest GitHub Release, shows notes and assets, downloads the Windows ZIP and (packaged `CafePOS.exe`) installs it, restarts and keeps all data. Tablets get the new APK from the same release.
+- **🎨 Themes & Night mode** — Day, **Warm dim** and **🌙 Night** (full dark mode), per device, one tap from the top bar (right-click or staff menu → Appearance for the visual picker).
+- **🔔 Customizable notification tones** — per-device WebAudio tones for new tickets, ready items, completed sales, bill requests and voids: 8 tones, volume, on/off per event, test buttons (staff menu → Sounds & tones).
+- **📨 Telegram bot notifications** — every new order, completed sale and void/comp is sent to your Telegram bot/chat (offline queue + retries, per-event toggles, test message, masked token). Setup in **Admin → Telegram**.
+
+Full setup + troubleshooting for all seven: **[docs/FEATURES.md](docs/FEATURES.md)**.
+
 ### 📸 Screenshots (from the automated walkthrough in `docs/screenshots/`)
 
 | Main POS — floor plan | Order taking with coffee modifiers |
@@ -110,6 +122,14 @@ See **[docs/RELEASING.md](docs/RELEASING.md)** for the full versioning/release g
 | Tablet offline queue | Sync-conflict dialog after reconnect |
 |---|---|
 | ![Offline queue](docs/screenshots/15_tablet_offline_queued.png) | ![Sync conflict](docs/screenshots/16_tablet_sync_conflict.png) |
+
+| Customer display — live bill | Customer display — thank you + change |
+|---|---|
+| ![Customer display bill](docs/screenshots/18_customer_display_bill.png) | ![Customer display thanks](docs/screenshots/19_customer_display_thanks.png) |
+
+| Night mode | Admin — Updates from GitHub |
+|---|---|
+| ![Night mode](docs/screenshots/26_night_order.png) | ![Updates](docs/screenshots/23_admin_updates.png) |
 
 More: login, modifier modal, customer bill print preview, payment-complete screen, admin menu & printers, tablet pairing, phone layout — all in [`docs/screenshots/`](docs/screenshots/).
 
@@ -149,9 +169,9 @@ Use **Admin → Staff** to add real staff and change PINs.
 
 ## 📱 Android tablets
 
-A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.1.1.apk`** (source in [`android/`](android)).
+A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.2.0.apk`** (source in [`android/`](android)).
 
-1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.1.1.apk`.
+1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.2.0.apk`.
 2. On the main POS: **Admin → Devices & pairing** → name it (`Tablet-1`) → **Generate pairing code**.
 3. On the tablet: open **CafePOS Tablet** → **🔍 Find main POS on Wi-Fi** (or type `192.168.x.x:8090`) → enter the 6-digit code → **Pair this device**.
 4. Sign in with a staff PIN (e.g. Server `3333` for order taking, Barista `2222` for a KDS screen).
@@ -199,8 +219,10 @@ cafe-pos/
 │   ├── discovery.py              # UDP broadcast discovery responder
 │   ├── static/                   # shared web UI (main POS + tablets + KDS)
 │   │   ├── index.html
-│   │   ├── css/styles.css
-│   │   └── js/{util,api,auth_views,pos_views,more_views,app}.js
+│   │   ├── display.html          # customer display page (/display) — css/display.css, js/display.js
+│   │   ├── vnc.html              # remote screen page (/vnc) — js/vnc.js + vendor/novnc (noVNC, MPL-2.0)
+│   │   ├── css/styles.css        # + Day / Warm dim / Night themes
+│   │   └── js/{util,sounds,api,auth_views,pos_views,more_views,app}.js
 │   └── services/
 │       ├── auth.py               # PIN sessions, roles/permissions, devices & pairing, staff CRUD
 │       ├── menu.py               # categories, products, modifier groups, product↔group links
@@ -210,12 +232,17 @@ cafe-pos/
 │       ├── reports.py            # X/Z reports, sales list, CSV/JSON exports
 │       ├── settings.py           # shop, tax/service, printer settings
 │       ├── state.py              # live snapshot builder pushed over WebSocket
+│       ├── display.py            # customer display state + payload
+│       ├── backup.py             # automatic/manual SQLite backups + retention
+│       ├── updater.py            # GitHub release check, download, Windows self-update
+│       ├── remote.py             # VNC session tokens + TCP connectivity check
+│       ├── notifications.py      # Telegram bot outbox + retry worker
 │       └── seed.py               # demo coffee-shop menu, tables, staff, printers
-├── tests/                        # pytest suite (64 tests: API, sync, conflicts, printing, reports, discovery, version consistency)
+├── tests/                        # pytest suite (85 tests: API, sync, conflicts, printing, reports, discovery, customer display, backups, updates, VNC proxy, Telegram, version consistency)
 ├── .github/workflows/
 │   ├── tests.yml                 # runs pytest on every push / PR
 │   └── release.yml               # builds APK + Windows ZIP and publishes GitHub Release for each new version
-├── docs/{ARCHITECTURE,DATABASE,SETUP_WINDOWS,RELEASING,CHANGELOG}.md
+├── docs/{ARCHITECTURE,DATABASE,SETUP_WINDOWS,FEATURES,RELEASING,CHANGELOG}.md
 ├── scripts/bump_version.py       # one-command version bump (server, Android, Windows resource, changelog, README)
 ├── scripts/extract_changelog.py  # release-notes extractor used by CI
 ├── scripts/reset_pin.py          # staff PIN recovery tool
@@ -227,7 +254,7 @@ cafe-pos/
 │       ├── assets/www/           # copy of server/static (synced by scripts/sync_android_assets.sh)
 │       └── res/…                 # icon, theme, strings
 ├── packaging/                    # PyInstaller spec, Windows version_info.txt, build & firewall scripts, WINDOWS_README.txt
-└── artifacts/CafePOS-Tablet-v1.1.1.apk
+└── artifacts/CafePOS-Tablet-v1.2.0.apk
 ```
 
 ---
@@ -236,10 +263,10 @@ cafe-pos/
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 64 passed
+pytest -q          # 85 passed
 ```
 
-The suite covers PIN auth & roles, device pairing/revocation, order & modifier validation, totals with inclusive/exclusive tax + service charge + discounts, optimistic-lock conflicts, idempotent replay of queued actions, void/comp approval, transfer/merge/split, partial & split payments, receipts, KDS flow, WebSocket broadcast to multiple clients, browser & network (fake TCP printer) printing, X/Z reports and exports, UDP discovery, and version consistency across server / Android / Windows resource / changelog.
+The suite covers PIN auth & roles, device pairing/revocation, order & modifier validation, totals with inclusive/exclusive tax + service charge + discounts, optimistic-lock conflicts, idempotent replay of queued actions, void/comp approval, transfer/merge/split, partial & split payments, receipts, KDS flow, WebSocket broadcast to multiple clients, browser & network (fake TCP printer) printing, X/Z reports and exports, UDP discovery, customer display, backups, GitHub updater, VNC proxy, Telegram notifications, and version consistency across server / Android / Windows resource / changelog.
 
 ---
 
@@ -266,6 +293,7 @@ The suite covers PIN auth & roles, device pairing/revocation, order & modifier v
 ## 📚 Documentation
 
 - [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md) — Windows installation, build, firewall rules, Android pairing steps, printers, backups, troubleshooting
+- [docs/FEATURES.md](docs/FEATURES.md) — customer display, VNC remote screen, automatic backups, GitHub updates, themes/Night mode, notification tones, Telegram bot
 - [docs/RELEASING.md](docs/RELEASING.md) — versioning rules, one-command bump, how GitHub Actions builds and publishes the APK + Windows ZIP
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — version history
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system architecture, LAN discovery & sync protocols, conflict policy, stack rationale

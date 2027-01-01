@@ -161,16 +161,28 @@
   function setSearch(v) { ui.search = v; Cafe.render(); }
   function setCategory(id) { ui.categoryId = id; Cafe.render(); }
 
+  // Customer display helpers (fire-and-forget; the server pushes to /display screens)
+  function displayFollow(orderId) {
+    if (!api.state.online || !orderId) return;
+    api.rawRequest('POST', '/api/display/follow', { order_id: orderId }).catch(() => {});
+  }
+  function displayClear() {
+    if (!api.state.online) return;
+    api.rawRequest('POST', '/api/display/clear', {}).catch(() => {});
+  }
+
   function openOrder(orderId) {
     ui.orderId = orderId;
     ui.tab = 'order';
     ui.cartOpen = false;
     ui.search = '';
     ui.categoryId = ui.categoryId || 'all';
+    displayFollow(orderId);
     Cafe.render();
   }
   function backToFloor() {
     ui.tab = 'floor'; ui.orderId = null; ui.cartOpen = false;
+    displayClear();
     Cafe.render();
   }
 
@@ -883,6 +895,7 @@
     if (!api.can('checkout')) { toast('Your role cannot take payments', 'warn'); return; }
     if (!requireOnline('taking a payment')) return;
     ui.checkout = { orderId: order.id, method: 'cash', staged: [], cashInput: '', amountInput: '', refInput: '', error: '', step: 'pay', result: null, discountMode: 'percent', discountValue: '', discountReason: '' };
+    displayFollow(order.id); // make sure the customer screen shows the bill being paid
     renderCheckout();
   }
 

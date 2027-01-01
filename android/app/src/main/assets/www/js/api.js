@@ -37,6 +37,7 @@
     lastHelloAt: null,
     lastMessageAt: 0,
     native: window.CafeNative || null,
+    lastMutationAt: 0,
   };
   state.rev = state.snapshot ? state.snapshot.rev || 0 : 0;
 
@@ -176,6 +177,7 @@
       err.data = data;
       throw err;
     }
+    state.lastMutationAt = Date.now();
     return resp.data;
   }
 

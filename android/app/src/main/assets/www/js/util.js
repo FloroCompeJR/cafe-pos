@@ -218,6 +218,58 @@
     return function (...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), ms); };
   }
 
+  // ---------------------------------------------------------------- themes (Day / Warm dim / Night)
+  const THEMES = [
+    { id: 'day', name: 'Day', icon: '☀️', desc: 'Bright & warm' },
+    { id: 'warm', name: 'Warm dim', icon: '🕯️', desc: 'Soft evening light' },
+    { id: 'night', name: 'Night', icon: '🌙', desc: 'Dark mode' },
+  ];
+  const THEME_KEY = 'cafepos.theme';
+  function readTheme() {
+    try { const t = localStorage.getItem(THEME_KEY); if (THEMES.some((x) => x.id === t)) return t; } catch (e) { /* ignore */ }
+    try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'night'; } catch (e) { /* ignore */ }
+    return 'day';
+  }
+  function applyTheme(id) {
+    const t = THEMES.some((x) => x.id === id) ? id : 'day';
+    document.documentElement.setAttribute('data-theme', t);
+    try { document.documentElement.style.colorScheme = t === 'night' ? 'dark' : 'light'; } catch (e) { /* ignore */ }
+    return t;
+  }
+  let themeId = applyTheme(readTheme());
+  const theme = {
+    list: THEMES,
+    current() { return themeId; },
+    info(id) { return THEMES.find((x) => x.id === (id || themeId)) || THEMES[0]; },
+    icon() { return theme.info().icon; },
+    apply() { applyTheme(themeId); },
+    set(id) {
+      themeId = applyTheme(id);
+      try { localStorage.setItem(THEME_KEY, themeId); } catch (e) { /* ignore */ }
+      if (typeof Cafe.render === 'function') Cafe.render();
+      return theme.info();
+    },
+    cycle() {
+      const order = ['day', 'warm', 'night'];
+      const next = order[(order.indexOf(themeId) + 1) % order.length];
+      const info = theme.set(next);
+      toast(`${info.icon} ${info.name} theme`, 'info', 1400);
+    },
+    openPicker() {
+      const cards = THEMES.map((t) => `<button class="theme-card ${t.id === themeId ? 'selected' : ''}" onclick="Cafe.theme.choose('${t.id}')">
+          <span class="theme-swatch theme-swatch-${t.id}"></span>
+          <span class="theme-card-name">${t.icon} ${esc(t.name)}</span>
+          <small>${esc(t.desc)}</small>
+        </button>`).join('');
+      modal.open(`<div class="modal-head"><h3>🎨 Appearance</h3><button class="icon-btn" onclick="Cafe.modal.close()">✕</button></div>
+        <div class="modal-body"><p class="confirm-text">Choose how CafePOS looks on this device. Saved for this tablet / PC only.</p>
+          <div class="theme-grid">${cards}</div></div>
+        <div class="modal-foot"><span class="muted">Tip: the top-bar ☀/🌙 button cycles Day → Warm dim → Night.</span><button class="btn btn-ghost" onclick="Cafe.modal.close()">Close</button></div>`, { modalClass: 'modal-theme' });
+    },
+    choose(id) { modal.close(); theme.set(id); },
+  };
+  Cafe.theme = theme;
+
   Cafe.util = {
     esc, money, moneyPlain, parseMoney, centsToInput, todayStr, addDays, parseLocal, fmtClock,
     elapsedMinutes, elapsedText, elapsedShort, uid, roleLabel, roleIcon, METHOD_LABELS, METHOD_ICONS,

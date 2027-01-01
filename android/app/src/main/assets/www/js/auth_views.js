@@ -89,6 +89,7 @@
     }
     return `
       <div class="auth-screen">
+        <button class="auth-theme-btn" onclick="Cafe.theme.openPicker()" title="Appearance">${Cafe.theme.icon()} Theme</button>
         <div class="auth-brand">
           <div class="auth-logo">☕</div>
           <h1>CafePOS</h1>
@@ -211,6 +212,7 @@
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
     return `
       <div class="auth-screen login-screen">
+        <button class="auth-theme-btn" onclick="Cafe.theme.openPicker()" title="Appearance">${Cafe.theme.icon()} Theme</button>
         <div class="auth-brand">
           <div class="auth-logo">☕</div>
           <h1>${esc(shopName)}</h1>

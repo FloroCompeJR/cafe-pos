@@ -6,6 +6,19 @@ Android app, Windows version info, this changelog and the README in sync.
 
 <!-- CHANGELOG:NEW -->
 
+## [1.2.0] — 2027-01-01
+
+### Added / Changed
+- Customer display (second screen) at /display: live bill with modifiers, running total, and a thank-you screen with change due
+- Remote screen (VNC over LAN) at /vnc with bundled noVNC, admin/manager PIN sessions and WebSocket-to-TCP proxy
+- Automatic SQLite backups with configurable interval and retention, manual Back up now + download
+- Push updates from GitHub: update checker, release notes, asset download and one-click self-update in the packaged Windows app
+- Themes: Day, Warm dim and full Night mode per device
+- Customizable notification tones for new tickets, ready items, sales, bill requests and voids (per-device, WebAudio, test + volume)
+- Telegram bot notifications for every new order, completed sale and void/comp with offline queue, retries and test message
+- 85 automated tests
+
+
 ## [1.1.1] — 2027-01-01
 
 ### Added / Changed

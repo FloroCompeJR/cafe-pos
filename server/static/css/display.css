@@ -1,0 +1,96 @@
+/* CafePOS — customer-facing display (second screen / TV / tablet) */
+:root {
+  --bg: #1c120c;
+  --bg-2: #2b1b11;
+  --panel: rgba(255, 248, 238, 0.06);
+  --line: rgba(255, 236, 214, 0.16);
+  --cream: #fff4e4;
+  --soft: #e3cbb0;
+  --muted: #b59c84;
+  --amber: #f0ac52;
+  --green: #58d39b;
+  --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: var(--font); color: var(--cream); overflow: hidden;
+  background:
+    radial-gradient(1100px 700px at 85% -10%, rgba(240, 172, 82, 0.22), transparent 60%),
+    radial-gradient(900px 600px at -5% 110%, rgba(120, 72, 36, 0.35), transparent 55%),
+    linear-gradient(160deg, #1a100a 0%, #24160e 55%, #1a100a 100%);
+}
+.display { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: clamp(18px, 3vw, 46px) clamp(18px, 4vw, 64px); gap: clamp(12px, 2vh, 26px); }
+.d-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; }
+.d-logo { font-size: clamp(80px, 16vh, 190px); line-height: 1; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .45)); }
+.d-loading { font-size: clamp(18px, 2.4vw, 30px); color: var(--muted); font-weight: 600; }
+
+/* ---- header ---- */
+.d-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex: 0 0 auto; }
+.d-brand { display: flex; align-items: center; gap: clamp(10px, 1.4vw, 20px); min-width: 0; }
+.d-brand-icon { font-size: clamp(34px, 5vh, 64px); line-height: 1; }
+.d-brand-name { font-size: clamp(24px, 3.6vw, 52px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.d-brand-addr { color: var(--muted); font-size: clamp(12px, 1.3vw, 20px); font-weight: 600; margin-top: 4px; }
+.d-status { display: inline-flex; align-items: center; gap: 8px; font-size: clamp(12px, 1.1vw, 17px); font-weight: 700; color: var(--soft); background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; border-radius: 999px; white-space: nowrap; }
+.d-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(88, 211, 155, .2); }
+.d-dot.off { background: #ff8a7a; box-shadow: 0 0 0 4px rgba(255, 138, 122, .2); }
+
+/* ---- welcome ---- */
+.d-welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: clamp(10px, 2vh, 24px); }
+.d-welcome-logo { font-size: clamp(90px, 20vh, 220px); line-height: 1; filter: drop-shadow(0 22px 34px rgba(0, 0, 0, .5)); }
+.d-welcome h1 { margin: 0; font-size: clamp(38px, 7vw, 110px); font-weight: 850; letter-spacing: -0.035em; line-height: 1.02; }
+.d-welcome p { margin: 0; font-size: clamp(18px, 2.6vw, 40px); color: var(--amber); font-weight: 650; max-width: 26ch; }
+.d-welcome small { color: var(--muted); font-size: clamp(13px, 1.5vw, 22px); font-weight: 600; }
+
+/* ---- bill ---- */
+.d-bill { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr); gap: clamp(16px, 2.4vw, 40px); }
+.d-bill-main { display: flex; flex-direction: column; gap: clamp(10px, 1.6vh, 20px); min-height: 0; }
+.d-where { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.d-where h2 { margin: 0; font-size: clamp(26px, 3.6vw, 56px); font-weight: 850; letter-spacing: -0.02em; }
+.d-where span { font-size: clamp(14px, 1.5vw, 24px); color: var(--soft); font-weight: 650; }
+.d-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(8px, 1.2vh, 14px); padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 236, 214, .25) transparent; }
+.d-item { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: clamp(14px, 1.6vw, 26px); padding: clamp(12px, 1.5vw, 26px) clamp(14px, 1.8vw, 30px); animation: d-in .22s ease; }
+@keyframes d-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.d-item-main { min-width: 0; }
+.d-item-name { font-size: clamp(20px, 2.4vw, 42px); font-weight: 750; line-height: 1.15; }
+.d-item-qty { color: var(--amber); font-weight: 850; margin-right: 8px; }
+.d-item-mods { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+.d-mod { font-size: clamp(12px, 1.15vw, 20px); font-weight: 650; color: var(--soft); background: rgba(255, 255, 255, .07); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+.d-item-note { margin-top: 6px; font-size: clamp(12px, 1.15vw, 20px); color: var(--amber); font-weight: 650; }
+.d-item-price { font-size: clamp(20px, 2.3vw, 40px); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.d-item.comped .d-item-name, .d-item.comped .d-item-price { opacity: .65; }
+.d-item.comped .d-item-price { color: var(--green); }
+.d-empty { color: var(--muted); font-size: clamp(18px, 2vw, 30px); font-weight: 600; padding: 30px 10px; text-align: center; }
+
+.d-summary { background: linear-gradient(170deg, rgba(255, 243, 228, 0.10), rgba(255, 243, 228, 0.04)); border: 1px solid var(--line); border-radius: clamp(18px, 2vw, 32px); padding: clamp(16px, 2vw, 34px); display: flex; flex-direction: column; gap: 10px; height: fit-content; max-height: 100%; }
+.d-sum-row { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(15px, 1.55vw, 26px); color: var(--soft); font-weight: 600; }
+.d-sum-row b { color: var(--cream); font-variant-numeric: tabular-nums; }
+.d-sum-row.disc b { color: var(--green); }
+.d-sum-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.d-sum-total span { font-size: clamp(16px, 1.7vw, 28px); font-weight: 800; letter-spacing: .08em; color: var(--amber); }
+.d-sum-total b { font-size: clamp(34px, 5vw, 78px); font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.d-sum-note { margin-top: 10px; color: var(--muted); font-size: clamp(12px, 1.15vw, 19px); font-weight: 600; line-height: 1.4; }
+
+/* ---- thank you ---- */
+.d-thanks { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: clamp(8px, 1.6vh, 18px); animation: d-in .3s ease; }
+.d-check { width: clamp(74px, 12vh, 130px); height: clamp(74px, 12vh, 130px); border-radius: 50%; background: linear-gradient(160deg, #3ba273, #1f6f4d); display: flex; align-items: center; justify-content: center; font-size: clamp(40px, 7vh, 74px); color: #fff; box-shadow: 0 16px 40px rgba(31, 111, 77, .45); }
+.d-thanks h1 { margin: 0; font-size: clamp(40px, 7vw, 104px); font-weight: 850; letter-spacing: -0.03em; }
+.d-thanks .d-thanks-text { margin: 0; font-size: clamp(18px, 2.3vw, 36px); color: var(--amber); font-weight: 650; max-width: 30ch; }
+.d-change { margin-top: 6px; background: linear-gradient(160deg, #2f8a63, #1f6b4c); border-radius: clamp(18px, 2vw, 30px); padding: clamp(12px, 1.8vh, 24px) clamp(26px, 4vw, 70px); display: flex; flex-direction: column; align-items: center; box-shadow: 0 18px 44px rgba(31, 107, 76, .35); }
+.d-change span { font-size: clamp(12px, 1.3vw, 22px); font-weight: 800; letter-spacing: .14em; color: #d5f6e5; }
+.d-change b { font-size: clamp(44px, 8vw, 120px); font-weight: 850; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: #fff; }
+.d-change.zero { background: rgba(255, 244, 228, .1); box-shadow: none; }
+.d-thanks-meta { color: var(--soft); font-size: clamp(13px, 1.4vw, 22px); font-weight: 600; }
+
+/* ---- error / disconnected ---- */
+.d-error { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 20px; }
+.d-error-icon { font-size: clamp(54px, 9vh, 100px); }
+.d-error h2 { margin: 0; font-size: clamp(24px, 3vw, 44px); }
+.d-error p { margin: 0; color: var(--muted); font-size: clamp(15px, 1.6vw, 24px); max-width: 40ch; line-height: 1.45; font-weight: 600; }
+
+@media (max-width: 900px), (orientation: portrait) and (max-width: 1100px) {
+  .d-bill { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .d-summary { max-height: 46%; overflow-y: auto; }
+  .d-sum-total b { font-size: clamp(30px, 7vw, 54px); }
+  .d-brand-addr { display: none; }
+}

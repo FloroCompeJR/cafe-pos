@@ -55,6 +55,7 @@
           <span class="conn-badge ${stateCls}" title="${online ? 'Connected to the main POS' : 'Not connected — actions will be queued'}"><span class="conn-dot"></span>${stateLabel}</span>
           ${queueN ? `<span class="queue-badge" title="Actions waiting to sync">⏳ ${queueN} queued</span>` : ''}
           ${api.isMainPos() && pendingPrint ? `<button class="print-badge" onclick="Cafe.print.check(true)" title="Pending print jobs">🖨️ ${pendingPrint}</button>` : ''}
+          <button class="theme-btn" onclick="Cafe.theme.cycle()" title="Theme: Day → Warm dim → Night (right-click for all options)" oncontextmenu="event.preventDefault(); Cafe.theme.openPicker()">${Cafe.theme.icon()}</button>
           <span class="clock" id="top-clock">${fmtClock(clock)}</span>
           <button class="staff-chip-top" onclick="Cafe.app.openStaffMenu()">
             <span class="staff-chip-top-icon">${roleIcon(st.staff.role)}</span>
@@ -140,6 +141,11 @@
           <div><span>Connection</span><b>${st.online ? '🟢 Online' : '🔴 Offline'}${st.online ? '' : ` · ${st.queue.length} queued`}</b></div>
           <div><span>Session ends</span><b>${esc(fmtClock(s.expiresAt || ''))}</b></div>
         </div>
+        <div class="staff-menu-tools">
+          <button class="btn btn-ghost" onclick="Cafe.modal.close(); Cafe.sounds.open()">🔔 Sounds &amp; tones</button>
+          <button class="btn btn-ghost" onclick="Cafe.modal.close(); Cafe.theme.openPicker()">🎨 Appearance &amp; theme</button>
+          <a class="btn btn-ghost" href="/display" target="_blank" rel="noopener" onclick="Cafe.modal.close()">📺 Customer display</a>
+        </div>
         <p class="pair-help">Hand the device to another staff member by locking it — they sign in with their own PIN.</p>
       </div>
       <div class="modal-foot">
@@ -216,8 +222,20 @@
   });
 
   // ------------------------------------------------------------- realtime wiring
+  function playEventSound(reason) {
+    try {
+      if (!Cafe.sounds) return;
+      if (reason === 'order.fired') Cafe.sounds.play('ticket');
+      else if (reason === 'ticket.status' || reason === 'order.item_status') Cafe.sounds.play('ready');
+      else if (reason === 'order.closed') Cafe.sounds.play('sale');
+      else if (reason === 'order.bill_requested') Cafe.sounds.play('bill');
+      else if (reason === 'order.item_voided' || reason === 'order.voided') Cafe.sounds.play('void');
+    } catch (e) { /* sound must never break the UI */ }
+  }
+
   api.on('state', (msg) => {
     if (msg && msg.reason && msg.reason !== 'hello') {
+      playEventSound(msg.reason);
       if (ui.tab === 'order' && ui.orderId && st.snapshot && !getOrder(ui.orderId)) {
         const selfClosed = ui.selfClosedOrderId === ui.orderId;
         ui.selfClosedOrderId = null;

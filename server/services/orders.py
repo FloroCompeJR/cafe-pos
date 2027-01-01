@@ -12,6 +12,8 @@ from ..db import Database, audit
 from ..errors import bad_request, conflict, not_found, unprocessable
 from ..util import money_text, now_str, round_half_up, today_str
 from .auth import Ctx, verify_manager_pin
+from . import display as display_svc
+from . import notifications as notify_svc
 from . import printing
 
 ACTIVE_STATUSES = ("open", "bill_requested")
@@ -371,7 +373,9 @@ def create_order(db: Database, ctx: Ctx, data: dict) -> dict:
         order_id = cur.lastrowid
         _recalc(conn, order_id)
         audit(conn, ctx, "order_opened", "order", order_id, {"order_no": order_no, "type": order_type, "table_id": table_id})
-        return serialize_order(conn, order_id)
+        opened = serialize_order(conn, order_id)
+        notify_svc.notify_order_opened(conn, opened)
+        return opened
 
 
 def add_items(db: Database, ctx: Ctx, order_id: int, items: list[dict], order_rev: int | None = None) -> dict:
@@ -705,6 +709,14 @@ def void_item(
             "qty": item["qty"], "value_centavos": value, "reason": reason, "approved_by": approver,
             "was_status": item["status"],
         })
+        where = f"Table {_table_name(conn, order['table_id'])}" if order["table_id"] else "Takeaway"
+        verb = "Voided" if kind == "void" else "Comped"
+        notify_svc.notify_void(
+            conn,
+            f"{verb} item: {item['qty']}× {item['name']} ({money_text(value)}) · #{order['order_no']} · {where}\n"
+            f"Reason: {reason} · By {actor}" + (f" (approved by {approver})" if approver != actor else ""),
+            order_id=order_id,
+        )
         return {"order": updated, "approved_by": approver}
 
 
@@ -826,6 +838,7 @@ def merge_orders(
             "source": source["order_no"], "source_table": _table_name(conn, source["table_id"]),
             "target": target["order_no"], "target_table": _table_name(conn, target["table_id"]),
         })
+        display_svc.on_orders_merged(conn, source_order_id, target_order_id)
         return {"order": serialize_order(conn, target_order_id), "merged_order": serialize_order(conn, source_order_id)}
 
 
@@ -936,6 +949,14 @@ def void_order(db: Database, ctx: Ctx, order_id: int, reason: str, manager_pin: 
             "order_no": order["order_no"], "table": _table_name(conn, order["table_id"]),
             "subtotal_centavos": order["subtotal_centavos"], "reason": reason, "approved_by": approval["approver"],
         })
+        where = f"Table {_table_name(conn, order['table_id'])}" if order["table_id"] else "Takeaway"
+        notify_svc.notify_void(
+            conn,
+            f"Bill voided: #{order['order_no']} · {where} · {money_text(order['subtotal_centavos'] - order['discount_centavos'] + order['service_centavos'])}\n"
+            f"Reason: {reason} · By {ctx.actor} (approved by {approval['approver']})",
+            order_id=order_id,
+        )
+        display_svc.on_order_voided(conn, order_id)
         return {"order": serialize_order(conn, order_id), "approved_by": approval["approver"]}
 
 
@@ -1066,6 +1087,8 @@ def checkout(
             "payments": [{"method": p["method"], "amount_centavos": p["amount_centavos"]} for p in order_ser["payments"]],
             "change_centavos": order_ser["change_centavos"],
         })
+        notify_svc.notify_sale(conn, order_ser)
+        display_svc.set_thankyou(conn, order_ser)
         return {
             "order": order_ser,
             "receipt_no": receipt_no,
