@@ -136,6 +136,8 @@ jobs:
           python -m PyInstaller --noconfirm --clean packaging/cafepos.spec
           cp packaging/WINDOWS_README.txt dist/CafePOS/README.txt
           cp packaging/allow_firewall.bat dist/CafePOS/allow_firewall.bat
+          cp LICENSE dist/CafePOS/LICENSE.txt
+          cp THIRD_PARTY_LICENSES.md dist/CafePOS/THIRD_PARTY_LICENSES.md
           ls -la dist/CafePOS | head -20
 
       - name: Smoke-test the packaged exe

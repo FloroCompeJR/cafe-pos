@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""CafePOS launcher — starts the local server and opens the main POS window.
+r"""CafePOS launcher — starts the local server and opens the main POS window.
 
     python run.py                       # normal start (Windows PC / macOS / Linux)
     python run.py --port 8090 --host 0.0.0.0
     python run.py --data-dir D:\\CafePOS\data
     python run.py --no-window           # server only (headless)
     python run.py --no-browser          # do not open a window
+    python run.py --about               # print credits / version / legal notice
 """
 from __future__ import annotations
 
@@ -21,7 +22,8 @@ from pathlib import Path
 
 import uvicorn
 
-from server.config import APP_NAME, VERSION, RuntimeConfig
+from server.about import about_text
+from server.config import APP_NAME, APP_TAGLINE, DEVELOPER_EMAIL, DEVELOPER_GITHUB, DEVELOPER_NAME, VERSION, RuntimeConfig
 from server.discovery import local_ipv4_addresses
 from server.main import create_app
 
@@ -68,10 +70,14 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="alias of --no-window")
     parser.add_argument("--no-seed", action="store_true", help="do not seed the demo coffee shop on first run")
     parser.add_argument("--version", action="store_true")
+    parser.add_argument("--about", action="store_true", help="print the About / credits / legal screen and exit")
     args = parser.parse_args()
 
     if args.version:
         print(f"{APP_NAME} {VERSION}")
+        return
+    if args.about:
+        print(about_text())
         return
 
     cfg = RuntimeConfig(
@@ -85,7 +91,8 @@ def main() -> None:
     app = create_app(cfg)
     url = f"http://127.0.0.1:{cfg.port}/?mode=pos"
     print("=" * 64)
-    print(f"  {APP_NAME} {VERSION} — Coffee Shop Point of Sale")
+    print(f"  {APP_NAME} {VERSION} — {APP_TAGLINE}")
+    print(f"  Developed by {DEVELOPER_NAME} · {DEVELOPER_EMAIL} · github.com/{DEVELOPER_GITHUB}")
     print(f"  Main POS (this PC):   {url}")
     for ip in local_ipv4_addresses():
         print(f"  Tablets on your Wi-Fi: http://{ip}:{cfg.port}/?mode=tablet")

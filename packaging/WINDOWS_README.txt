@@ -32,5 +32,11 @@ TABLETS
 USEFUL COMMAND-LINE FLAGS
   CafePOS.exe --port 8090 --data-dir <folder> --no-window --no-discovery --no-seed --version
 
+LICENSE
+  CafePOS is proprietary software: (c) 2027 Floro Compe Jr., All rights reserved.
+  See LICENSE.txt in this folder. Third-party components (noVNC MPL-2.0, FastAPI MIT, ...)
+  are listed in THIRD_PARTY_LICENSES.md. The same information is shown in the app:
+  About -> Open-source licenses (or run: CafePOS.exe --about).
+
 Full documentation, release notes and new versions:
   https://github.com/FloroCompeJR/cafe-pos

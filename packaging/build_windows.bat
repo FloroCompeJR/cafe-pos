@@ -36,6 +36,8 @@ python -m PyInstaller --noconfirm --clean packaging\cafepos.spec
 if errorlevel 1 goto :error
 copy /y packaging\WINDOWS_README.txt dist\CafePOS\README.txt >nul
 copy /y packaging\allow_firewall.bat dist\CafePOS\allow_firewall.bat >nul
+copy /y LICENSE dist\CafePOS\LICENSE.txt >nul
+copy /y THIRD_PARTY_LICENSES.md dist\CafePOS\THIRD_PARTY_LICENSES.md >nul
 
 echo.
 echo ============================================================

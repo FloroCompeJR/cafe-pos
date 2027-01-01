@@ -7,8 +7,19 @@ from pathlib import Path
 
 APP_NAME = "CafePOS"
 APP_TITLE = "CafePOS — Coffee Shop Point of Sale"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 PROTOCOL_VERSION = 1
+
+# ---------------------------------------------------------------------------
+# Developer / branding info (shown in the About screen, CLI --about, login
+# credit line and docs). Change these to your own details if you fork the app.
+# ---------------------------------------------------------------------------
+APP_TAGLINE = "Coffee Shop POS"
+DEVELOPER_NAME = "Floro Compe Jr."
+DEVELOPER_EMAIL = "orolfcompe@gmail.com"
+DEVELOPER_GITHUB = "FloroCompeJR"          # GitHub username (without @)
+COPYRIGHT_YEAR = 2027
+LICENSE_NAME = "Proprietary — All rights reserved"
 
 DEFAULT_PORT = 8090
 DEFAULT_DISCOVERY_PORT = 47800

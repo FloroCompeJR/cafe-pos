@@ -6,6 +6,17 @@ Android app, Windows version info, this changelog and the README in sync.
 
 <!-- CHANGELOG:NEW -->
 
+## [1.3.0] — 2027-01-01
+
+### Added / Changed
+- About screen: developer credits (Floro Compe Jr. — email, GitHub), app version, copyright and legal notice, and a list of open-source licenses
+- public /api/about endpoint and developer info in /api/info
+- 'run.py --about' CLI credits block
+- credit line on the login/pairing screens and Admin footer
+- proprietary LICENSE and THIRD_PARTY_LICENSES.md
+- 92 automated tests
+
+
 ## [1.2.0] — 2027-01-01
 
 ### Added / Changed

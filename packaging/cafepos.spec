@@ -15,6 +15,8 @@ version_file = os.path.join(SPECPATH, "version_info.txt")  # noqa: F821 (Windows
 datas = [
     (os.path.join(project_root, "server", "schema.sql"), "server"),
     (os.path.join(project_root, "server", "static"), os.path.join("server", "static")),
+    (os.path.join(project_root, "LICENSE"), "."),
+    (os.path.join(project_root, "THIRD_PARTY_LICENSES.md"), "."),
 ]
 
 hiddenimports = [

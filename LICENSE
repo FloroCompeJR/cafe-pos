@@ -1,0 +1,45 @@
+CafePOS — Coffee Shop POS
+Copyright (c) 2027 Floro Compe Jr.
+All rights reserved.
+
+This software and its source code, object code, user interface, documentation
+and associated files (the "Software") are the proprietary property of
+Floro Compe Jr. ("the Author").
+
+1. No copying or redistribution. Unauthorized copying, changing, modification,
+   distribution, sublicensing, publication, rental or resale of this Software,
+   in whole or in part, is strictly prohibited without the prior written
+   permission of the Author.
+
+2. No derivative works. You may not alter, merge, adapt, reverse engineer or
+   create derivative works of the Software, or use it to develop a competing
+   product, without the prior written permission of the Author.
+
+3. Ownership. The Author retains all right, title and interest, including all
+   intellectual property rights, in and to the Software. No title or ownership
+   is transferred to you; you receive only a limited right to run the Software
+   for your own business if you obtained it from the Author or an authorized
+   channel.
+
+4. Third-party components. Components listed in THIRD_PARTY_LICENSES.md (for
+   example noVNC under the Mozilla Public License 2.0) remain under their own
+   licenses; nothing in this notice limits the rights granted to you by those
+   licenses for those components.
+
+5. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+   EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+   IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+6. Commercial licensing. For permission to copy, modify, distribute, resell or
+   license the Software, contact the Author:
+
+     Floro Compe Jr.
+     Email:  orolfcompe@gmail.com
+     GitHub: https://github.com/FloroCompeJR
+
+CafePOS v1.2.0 and later include an About screen that displays the copyright
+and license notice above.

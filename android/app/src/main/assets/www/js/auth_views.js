@@ -100,6 +100,7 @@
           <p class="pair-sub">This tablet connects to the main POS computer over your shop's local Wi-Fi. No internet needed.</p>
           ${body}
           <p class="pair-foot">Device: ${esc(api.nativeDeviceName() || (isNative ? 'Android tablet' : 'Web browser'))}</p>
+          <p class="pair-foot pair-credit">${Cafe.about ? Cafe.about.creditHtml() : ''}</p>
         </div>
       </div>`;
   }
@@ -244,6 +245,7 @@
             <button class="link-btn" onclick="Cafe.auth.refreshLogin()">Refresh</button>
           </div>
           <p class="login-hint">Demo PINs · Admin 1234 · Manager 2468 · Cashier 1111 · Barista 2222 · Server 3333</p>
+          <p class="login-credit">${Cafe.about ? Cafe.about.creditHtml() : ''}</p>
         </div>
       </div>`;
   }

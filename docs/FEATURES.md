@@ -144,6 +144,33 @@ Get a Telegram message for **every new order**, **every completed sale** and **e
 
 ---
 
+## 8. About screen (credits, legal & licenses)
+
+Open **ℹ️ About** from the login screen (*About* link under the demo-PIN hint), the staff menu (**ℹ️ About CafePOS**), the Admin footer link, or the pairing screen. It shows:
+
+- **Coffee Shop POS**, the app version (from `server/config.py`), and:
+- **Developed by** Floro Compe Jr. · **Email:** orolfcompe@gmail.com · **GitHub:** github.com/FloroCompeJR
+- **── Legal ──** copyright line (`© 2027 Floro Compe Jr. All rights reserved.`), the no-copying/modification/resale notice and the “as is, without warranty” disclaimer, plus the software license (Proprietary — All rights reserved).
+- **📄 Open-source licenses** button: FastAPI (MIT), Starlette/Uvicorn/websockets (BSD-3-Clause), Pydantic (MIT), **noVNC (MPL-2.0)**, SQLite (Public Domain), Python (PSF-2.0), Android WebView (Apache-2.0), PyInstaller (GPL-2.0 with bootloader exception) — with links and what each is used for.
+
+Other places the credit appears: the login and pairing screens (small `© 2027 … · vX.Y.Z · About` line), the bottom of the Admin screen, and the terminal:
+
+```bash
+python run.py --about      # prints the boxed About / credits / legal block
+```
+
+Developer details live in **one place** — `DEVELOPER_NAME`, `DEVELOPER_EMAIL`, `DEVELOPER_GITHUB`, `COPYRIGHT_YEAR`, `APP_TAGLINE` in `server/config.py`; `/api/about` and the About dialog read from there (a cached copy + built-in fallback keep the dialog working offline). Legal files: [LICENSE](../LICENSE) and [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md).
+
+| About — Day theme | About — Night theme |
+|---|---|
+| ![About day](screenshots/29_about_day.png) | ![About night](screenshots/31_about_night.png) |
+
+| Open-source licenses | Login screen credit |
+|---|---|
+| ![Licenses](screenshots/30_about_licenses.png) | ![Login credit](screenshots/33_login_credit.png) |
+
+---
+
 ## Quick troubleshooting
 
 | Symptom | Fix |

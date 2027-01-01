@@ -145,6 +145,7 @@
           <button class="btn btn-ghost" onclick="Cafe.modal.close(); Cafe.sounds.open()">🔔 Sounds &amp; tones</button>
           <button class="btn btn-ghost" onclick="Cafe.modal.close(); Cafe.theme.openPicker()">🎨 Appearance &amp; theme</button>
           <a class="btn btn-ghost" href="/display" target="_blank" rel="noopener" onclick="Cafe.modal.close()">📺 Customer display</a>
+          <button class="btn btn-ghost" onclick="Cafe.modal.close(); Cafe.about.open()">ℹ️ About CafePOS</button>
         </div>
         <p class="pair-help">Hand the device to another staff member by locking it — they sign in with their own PIN.</p>
       </div>
@@ -172,6 +173,7 @@
       const resp = await api.rawRequest('GET', '/api/auth/directory');
       if (resp.ok && resp.data) st.directory = resp.data.staff;
     } catch (e) { /* offline: fall back to snapshot staff list */ }
+    if (Cafe.about && typeof Cafe.about.load === 'function') { try { await Cafe.about.load(); } catch (e) { /* ignore */ } }
   }
 
   async function startSession() {

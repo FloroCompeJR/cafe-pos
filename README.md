@@ -6,6 +6,9 @@ A complete, offline-first point-of-sale system built for a coffee shop with **ta
 - **Order tablets (Android, 2+)** — lightweight native app that bundles the same touch UI and connects to the main POS over the shop's Wi-Fi. Auto-discovers the server, takes orders with coffee modifiers, sends tickets in real time, and **keeps queuing actions while Wi-Fi is down**, syncing them when it returns.
 - **No internet or cloud required.** Everything runs on a local router/LAN. (Optional internet is only needed to download dependencies / build tools.)
 
+**Developed by Floro Compe Jr.** · orolfcompe@gmail.com · [github.com/FloroCompeJR](https://github.com/FloroCompeJR)
+© 2027 Floro Compe Jr. All rights reserved. See [LICENSE](LICENSE) (proprietary) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). The app shows this in **ℹ️ About** (login screen, staff menu, Admin footer, or `python run.py --about`).
+
 ## ⬇️ Download (latest release)
 
 Every new version is built automatically by GitHub Actions and attached to the **Releases** page:
@@ -14,8 +17,8 @@ Every new version is built automatically by GitHub Actions and attached to the *
 
 | What | File | Notes |
 |---|---|---|
-| Android order tablet / KDS | `CafePOS-Tablet-v1.2.0.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
-| Windows main POS | `CafePOS-Windows-v1.2.0.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
+| Android order tablet / KDS | `CafePOS-Tablet-v1.3.0.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
+| Windows main POS | `CafePOS-Windows-v1.3.0.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
 | Release notes | on the release page | Extracted from [`docs/CHANGELOG.md`](docs/CHANGELOG.md). |
 
 **Adding features? Every feature update gets a new version and fresh downloads:**
@@ -169,9 +172,9 @@ Use **Admin → Staff** to add real staff and change PINs.
 
 ## 📱 Android tablets
 
-A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.2.0.apk`** (source in [`android/`](android)).
+A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.3.0.apk`** (source in [`android/`](android)).
 
-1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.2.0.apk`.
+1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.3.0.apk`.
 2. On the main POS: **Admin → Devices & pairing** → name it (`Tablet-1`) → **Generate pairing code**.
 3. On the tablet: open **CafePOS Tablet** → **🔍 Find main POS on Wi-Fi** (or type `192.168.x.x:8090`) → enter the 6-digit code → **Pair this device**.
 4. Sign in with a staff PIN (e.g. Server `3333` for order taking, Barista `2222` for a KDS screen).
@@ -215,6 +218,7 @@ cafe-pos/
 │   ├── db.py                     # SQLite WAL access layer (tx lock, settings, sequences, audit)
 │   ├── schema.sql                # full database schema
 │   ├── security.py               # PBKDF2 PIN hashing, tokens, pairing codes
+│   ├── about.py                  # About/credits/legal text + open-source license list (/api/about, --about)
 │   ├── realtime.py               # WebSocket Hub (broadcast, close device)
 │   ├── discovery.py              # UDP broadcast discovery responder
 │   ├── static/                   # shared web UI (main POS + tablets + KDS)
@@ -222,7 +226,7 @@ cafe-pos/
 │   │   ├── display.html          # customer display page (/display) — css/display.css, js/display.js
 │   │   ├── vnc.html              # remote screen page (/vnc) — js/vnc.js + vendor/novnc (noVNC, MPL-2.0)
 │   │   ├── css/styles.css        # + Day / Warm dim / Night themes
-│   │   └── js/{util,sounds,api,auth_views,pos_views,more_views,app}.js
+│   │   └── js/{util,sounds,api,about,auth_views,pos_views,more_views,app}.js
 │   └── services/
 │       ├── auth.py               # PIN sessions, roles/permissions, devices & pairing, staff CRUD
 │       ├── menu.py               # categories, products, modifier groups, product↔group links
@@ -238,7 +242,7 @@ cafe-pos/
 │       ├── remote.py             # VNC session tokens + TCP connectivity check
 │       ├── notifications.py      # Telegram bot outbox + retry worker
 │       └── seed.py               # demo coffee-shop menu, tables, staff, printers
-├── tests/                        # pytest suite (85 tests: API, sync, conflicts, printing, reports, discovery, customer display, backups, updates, VNC proxy, Telegram, version consistency)
+├── tests/                        # pytest suite (92 tests: API, sync, conflicts, printing, reports, discovery, customer display, backups, updates, VNC proxy, Telegram, About/credits, version consistency)
 ├── .github/workflows/
 │   ├── tests.yml                 # runs pytest on every push / PR
 │   └── release.yml               # builds APK + Windows ZIP and publishes GitHub Release for each new version
@@ -254,7 +258,9 @@ cafe-pos/
 │       ├── assets/www/           # copy of server/static (synced by scripts/sync_android_assets.sh)
 │       └── res/…                 # icon, theme, strings
 ├── packaging/                    # PyInstaller spec, Windows version_info.txt, build & firewall scripts, WINDOWS_README.txt
-└── artifacts/CafePOS-Tablet-v1.2.0.apk
+├── LICENSE                       # proprietary license (© 2027 Floro Compe Jr.)
+├── THIRD_PARTY_LICENSES.md       # open-source components (noVNC MPL-2.0, FastAPI MIT, …)
+└── artifacts/CafePOS-Tablet-v1.3.0.apk
 ```
 
 ---
@@ -263,7 +269,7 @@ cafe-pos/
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 85 passed
+pytest -q          # 92 passed
 ```
 
 The suite covers PIN auth & roles, device pairing/revocation, order & modifier validation, totals with inclusive/exclusive tax + service charge + discounts, optimistic-lock conflicts, idempotent replay of queued actions, void/comp approval, transfer/merge/split, partial & split payments, receipts, KDS flow, WebSocket broadcast to multiple clients, browser & network (fake TCP printer) printing, X/Z reports and exports, UDP discovery, customer display, backups, GitHub updater, VNC proxy, Telegram notifications, and version consistency across server / Android / Windows resource / changelog.

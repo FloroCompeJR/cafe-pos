@@ -12,7 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .config import APP_NAME, PROTOCOL_VERSION, VERSION, RuntimeConfig
+from .about import about_payload
+from .config import APP_NAME, APP_TAGLINE, PROTOCOL_VERSION, VERSION, RuntimeConfig
 from .db import Database, audit
 from .discovery import DiscoveryResponder, local_ipv4_addresses, primary_ipv4
 from .errors import ApiError, forbidden, unauthorized
@@ -229,12 +230,21 @@ def create_app(cfg: RuntimeConfig | None = None) -> FastAPI:
     async def info(request: Request):
         with db.read() as conn:
             data = auth_svc.server_info(conn)
+        about = about_payload()
         return {
             **data,
+            "tagline": APP_TAGLINE,
+            "developer": about["developer"],
+            "copyright": about["copyright"],
             "lan_urls": [f"http://{ip}:{cfg.port}" for ip in local_ipv4_addresses()],
             "local": is_local(request),
             "discovery_port": cfg.discovery_port,
         }
+
+    @app.get("/api/about")
+    async def about():
+        """Public credits / legal / open-source license information for the About screen."""
+        return about_payload()
 
     @app.get("/api/auth/directory")
     async def auth_directory():

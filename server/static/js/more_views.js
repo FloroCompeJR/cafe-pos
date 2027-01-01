@@ -521,6 +521,7 @@
       <div class="admin-view">
         <div class="admin-tabs">${tabs.map(([k, label]) => `<button class="chip ${a.tab === k ? 'active' : ''}" onclick="Cafe.admin.setTab('${k}')">${label}</button>`).join('')}</div>
         ${body}
+        <div class="admin-footer">${Cafe.about ? Cafe.about.footerHtml() : ''}</div>
       </div>`;
   }
 
