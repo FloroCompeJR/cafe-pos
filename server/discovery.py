@@ -47,7 +47,8 @@ class DiscoveryResponder(threading.Thread):
         self.port = port
         self.http_port = http_port
         self.get_shop_name = get_shop_name
-        self._stop = threading.Event()
+        # NB: don't call this '_stop' — threading.Thread uses that name for an internal method
+        self._stop_event = threading.Event()
         self.sock: socket.socket | None = None
         self.error: str | None = None
 
@@ -63,7 +64,7 @@ class DiscoveryResponder(threading.Thread):
         except OSError as exc:
             self.error = str(exc)
             return
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 data, addr = sock.recvfrom(2048)
             except socket.timeout:
@@ -92,7 +93,7 @@ class DiscoveryResponder(threading.Thread):
             pass
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
         if self.sock is not None:
             try:
                 self.sock.close()
