@@ -1,0 +1,217 @@
+name: Release (APK + Windows EXE)
+
+# Every push to main checks the version in server/config.py.
+# If that version has no GitHub Release yet, this workflow:
+#   1. builds the Android APK (Gradle, release-signed with the debug key for sideloading)
+#   2. runs the test suite and builds CafePOS.exe with PyInstaller on Windows,
+#      smoke-tests the packaged exe, and zips the portable folder
+#   3. publishes GitHub Release v<version> with both downloads attached
+# If the release already exists (same version, e.g. a docs-only push) it does nothing.
+#
+# Normal feature flow:
+#   python scripts/bump_version.py minor --notes "What's new"
+#   git add -A && git commit -m "CafePOS v1.2.0" && git push
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read version and check for an existing release
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V=$(python3 -c "import re;print(re.search(r'^VERSION\s*=\s*\"([^\"]+)\"', open('server/config.py').read(), re.M).group(1))")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "### Release v$V already exists — skipping build" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "### Building CafePOS v$V" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Version: **v$V**"
+
+  build-android:
+    name: Build Android APK
+    needs: version
+    if: needs.version.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform & build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Sync web UI into Android assets
+        run: ./scripts/sync_android_assets.sh
+
+      - name: Build release APK (sideload-signed)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: Prepare APK download
+        run: |
+          set -euo pipefail
+          V="${{ needs.version.outputs.version }}"
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/CafePOS-Tablet-v${V}.apk"
+          ls -la dist
+          unzip -l "dist/CafePOS-Tablet-v${V}.apk" | grep -E "assets/www/js/app.js|classes.dex"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/CafePOS-Tablet-*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-windows:
+    name: Build Windows EXE
+    needs: version
+    if: needs.version.outputs.exists == 'false'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 (64-bit)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        shell: bash
+        run: python -m pytest -q
+
+      - name: Build CafePOS.exe (PyInstaller)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m PyInstaller --noconfirm --clean packaging/cafepos.spec
+          cp packaging/WINDOWS_README.txt dist/CafePOS/README.txt
+          ls -la dist/CafePOS | head -20
+
+      - name: Smoke-test the packaged exe
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "cafepos-smoke"
+          $p = Start-Process -FilePath "dist\CafePOS\CafePOS.exe" -ArgumentList "--no-window", "--port", "8095", "--data-dir", $data -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 20; $i++) {
+              Start-Sleep -Seconds 1
+              try {
+                $h = Invoke-RestMethod -Uri "http://127.0.0.1:8095/api/health" -TimeoutSec 3
+                if ($h.ok) { $ok = $true; break }
+              } catch { }
+            }
+            if (-not $ok) { throw "Packaged CafePOS.exe did not answer /api/health" }
+            $index = Invoke-WebRequest -Uri "http://127.0.0.1:8095/" -UseBasicParsing -TimeoutSec 5
+            if ($index.StatusCode -ne 200 -or $index.Content -notmatch "CafePOS") { throw "Packaged UI not served" }
+            Write-Host "Packaged exe smoke test OK: version $($h.version), shop '$($h.shop_name)'"
+          } finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Zip the portable Windows folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ needs.version.outputs.version }}"
+          cd dist
+          powershell -NoProfile -Command "Compress-Archive -Path 'CafePOS' -DestinationPath 'CafePOS-Windows-v${V}.zip' -Force"
+          ls -la "CafePOS-Windows-v${V}.zip"
+
+      - name: Upload Windows ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/CafePOS-Windows-*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [version, build-android, build-windows]
+    if: needs.version.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Extract release notes from changelog
+        run: |
+          set -euo pipefail
+          python3 scripts/extract_changelog.py --version "${{ needs.version.outputs.version }}" --out release_notes.txt
+          cat release_notes.txt
+
+      - name: Publish release with APK + Windows ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          name: CafePOS v${{ needs.version.outputs.version }}
+          body_path: release_notes.txt
+          files: |
+            dist/CafePOS-Tablet-v${{ needs.version.outputs.version }}.apk
+            dist/CafePOS-Windows-v${{ needs.version.outputs.version }}.zip
+          fail_on_unmatched_files: true
+          make_latest: true
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          V="${{ needs.version.outputs.version }}"
+          {
+            echo "### ✅ CafePOS v${V} is ready to download"
+            echo ""
+            echo "- Android APK: https://github.com/${GITHUB_REPOSITORY}/releases/download/v${V}/CafePOS-Tablet-v${V}.apk"
+            echo "- Windows (zip): https://github.com/${GITHUB_REPOSITORY}/releases/download/v${V}/CafePOS-Windows-v${V}.zip"
+            echo "- Release page: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${V}"
+          } >> "$GITHUB_STEP_SUMMARY"

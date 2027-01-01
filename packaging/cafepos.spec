@@ -7,8 +7,10 @@ Output:
     dist\\CafePOS\\CafePOS.exe   (+ _internal folder — keep them together)
 """
 import os
+import sys
 
 project_root = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821
+version_file = os.path.join(SPECPATH, "version_info.txt")  # noqa: F821 (Windows .exe resource)
 
 datas = [
     (os.path.join(project_root, "server", "schema.sql"), "server"),
@@ -65,6 +67,7 @@ exe = EXE(
     upx=False,
     console=True,  # keep the console: it shows the LAN URLs + serves as a simple log window
     disable_windowed_traceback=False,
+    version=version_file if sys.platform == "win32" and os.path.exists(version_file) else None,
 )
 coll = COLLECT(
     exe,

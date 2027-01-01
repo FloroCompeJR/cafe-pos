@@ -6,8 +6,30 @@ A complete, offline-first point-of-sale system built for a coffee shop with **ta
 - **Order tablets (Android, 2+)** — lightweight native app that bundles the same touch UI and connects to the main POS over the shop's Wi-Fi. Auto-discovers the server, takes orders with coffee modifiers, sends tickets in real time, and **keeps queuing actions while Wi-Fi is down**, syncing them when it returns.
 - **No internet or cloud required.** Everything runs on a local router/LAN. (Optional internet is only needed to download dependencies / build tools.)
 
+## ⬇️ Download (latest release)
+
+Every new version is built automatically by GitHub Actions and attached to the **Releases** page:
+
+**➡️ https://github.com/FloroCompeJR/cafe-pos/releases/latest**
+
+| What | File | Notes |
+|---|---|---|
+| Android order tablet / KDS | `CafePOS-Tablet-v1.1.0.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
+| Windows main POS | `CafePOS-Windows-v1.1.0.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
+| Release notes | on the release page | Extracted from [`docs/CHANGELOG.md`](docs/CHANGELOG.md). |
+
+**Adding features? Every feature update gets a new version and fresh downloads:**
+
+```bash
+python scripts/bump_version.py minor --notes "What's new in this version"
+git add -A && git commit -m "CafePOS v1.2.0 — new features" && git push
+# GitHub Actions tests, builds the APK + Windows ZIP and publishes Release v1.2.0 automatically.
+```
+
+See **[docs/RELEASING.md](docs/RELEASING.md)** for the full versioning/release guide.
+
 > New project? Read **[docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md)** for the step-by-step Windows + firewall + tablet pairing guide.
-> Architecture, wire protocols and design rationale: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**. Database: **[docs/DATABASE.md](docs/DATABASE.md)**.
+> Architecture, wire protocols and design rationale: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**. Database: **[docs/DATABASE.md](docs/DATABASE.md)**. Version history: **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
 
 ---
 
@@ -127,9 +149,9 @@ Use **Admin → Staff** to add real staff and change PINs.
 
 ## 📱 Android tablets
 
-A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.0.0.apk`** (source in [`android/`](android)).
+A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.1.0.apk`** (source in [`android/`](android)).
 
-1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.0.0.apk`.
+1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.1.0.apk`.
 2. On the main POS: **Admin → Devices & pairing** → name it (`Tablet-1`) → **Generate pairing code**.
 3. On the tablet: open **CafePOS Tablet** → **🔍 Find main POS on Wi-Fi** (or type `192.168.x.x:8090`) → enter the 6-digit code → **Pair this device**.
 4. Sign in with a staff PIN (e.g. Server `3333` for order taking, Barista `2222` for a KDS screen).
@@ -189,17 +211,23 @@ cafe-pos/
 │       ├── settings.py           # shop, tax/service, printer settings
 │       ├── state.py              # live snapshot builder pushed over WebSocket
 │       └── seed.py               # demo coffee-shop menu, tables, staff, printers
-├── tests/                        # pytest suite (57 tests: API, sync, conflicts, printing, reports, discovery)
+├── tests/                        # pytest suite (64 tests: API, sync, conflicts, printing, reports, discovery, version consistency)
+├── .github/workflows/
+│   ├── tests.yml                 # runs pytest on every push / PR
+│   └── release.yml               # builds APK + Windows ZIP and publishes GitHub Release for each new version
+├── docs/{ARCHITECTURE,DATABASE,SETUP_WINDOWS,RELEASING,CHANGELOG}.md
+├── scripts/bump_version.py       # one-command version bump (server, Android, Windows resource, changelog, README)
+├── scripts/extract_changelog.py  # release-notes extractor used by CI
+├── scripts/reset_pin.py          # staff PIN recovery tool
+├── scripts/sync_android_assets.sh
 ├── android/                      # Android WebView tablet app (Gradle project, Java)
 │   └── app/src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/cafepos/tablet/MainActivity.java   # WebView shell + UDP discovery bridge
 │       ├── assets/www/           # copy of server/static (synced by scripts/sync_android_assets.sh)
 │       └── res/…                 # icon, theme, strings
-├── packaging/                    # PyInstaller spec + Windows build & firewall scripts
-├── scripts/sync_android_assets.sh
-├── docs/{ARCHITECTURE,DATABASE,SETUP_WINDOWS}.md
-└── artifacts/CafePOS-Tablet-v1.0.0.apk
+├── packaging/                    # PyInstaller spec, Windows version_info.txt, build & firewall scripts, WINDOWS_README.txt
+└── artifacts/CafePOS-Tablet-v1.1.0.apk
 ```
 
 ---
@@ -208,10 +236,10 @@ cafe-pos/
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 57 passed
+pytest -q          # 64 passed
 ```
 
-The suite covers PIN auth & roles, device pairing/revocation, order & modifier validation, totals with inclusive/exclusive tax + service charge + discounts, optimistic-lock conflicts, idempotent replay of queued actions, void/comp approval, transfer/merge/split, partial & split payments, receipts, KDS flow, WebSocket broadcast to multiple clients, browser & network (fake TCP printer) printing, X/Z reports and exports, UDP discovery.
+The suite covers PIN auth & roles, device pairing/revocation, order & modifier validation, totals with inclusive/exclusive tax + service charge + discounts, optimistic-lock conflicts, idempotent replay of queued actions, void/comp approval, transfer/merge/split, partial & split payments, receipts, KDS flow, WebSocket broadcast to multiple clients, browser & network (fake TCP printer) printing, X/Z reports and exports, UDP discovery, and version consistency across server / Android / Windows resource / changelog.
 
 ---
 
@@ -237,6 +265,8 @@ The suite covers PIN auth & roles, device pairing/revocation, order & modifier v
 
 ## 📚 Documentation
 
+- [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md) — Windows installation, build, firewall rules, Android pairing steps, printers, backups, troubleshooting
+- [docs/RELEASING.md](docs/RELEASING.md) — versioning rules, one-command bump, how GitHub Actions builds and publishes the APK + Windows ZIP
+- [docs/CHANGELOG.md](docs/CHANGELOG.md) — version history
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system architecture, LAN discovery & sync protocols, conflict policy, stack rationale
 - [docs/DATABASE.md](docs/DATABASE.md) — tables, money/timestamp conventions, relationships
-- [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md) — Windows installation, build, firewall rules, Android pairing steps, printers, backups, troubleshooting

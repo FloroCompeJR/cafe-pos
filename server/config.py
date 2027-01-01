@@ -7,7 +7,7 @@ from pathlib import Path
 
 APP_NAME = "CafePOS"
 APP_TITLE = "CafePOS — Coffee Shop Point of Sale"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 PROTOCOL_VERSION = 1
 
 DEFAULT_PORT = 8090

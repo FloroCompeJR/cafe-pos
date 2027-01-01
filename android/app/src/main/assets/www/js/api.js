@@ -495,6 +495,9 @@
   function nativeDeviceName() {
     try { return state.native && state.native.getDeviceName ? state.native.getDeviceName() : ''; } catch (e) { return ''; }
   }
+  function nativeAppVersion() {
+    try { return state.native && state.native.getAppVersion ? state.native.getAppVersion() : ''; } catch (e) { return ''; }
+  }
   function vibrate(ms) {
     try { if (state.native && state.native.vibrate) state.native.vibrate(ms || 30); else if (navigator.vibrate) navigator.vibrate(ms || 30); } catch (e) { /* ignore */ }
   }
@@ -518,7 +521,7 @@
     state, on, off, emit, rawRequest, request, mutate, enqueue, replayQueue, removeFromQueue,
     connectWS, closeWS, reconnectNow, refreshPrintJobs, fetchPrintJob, markPrintJob,
     login, logout, can, setConn, clearConn, setStaff, connectLocal, probe, pairWithCode,
-    nativeDiscover, nativeDeviceName, vibrate, baseUrl, apiUrl, isMainPos, isFileOrigin,
+    nativeDiscover, nativeDeviceName, nativeAppVersion, vibrate, baseUrl, apiUrl, isMainPos, isFileOrigin,
     save, load, LS,
   };
   // short aliases

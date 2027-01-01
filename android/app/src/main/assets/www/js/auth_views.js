@@ -170,7 +170,7 @@
     pair.busy = true; pair.error = ''; pair.code = code; pair.name = name;
     rerenderPair();
     try {
-      await api.pairWithCode({ base: pair.base, code, name: name || undefined, model: api.nativeDeviceName(), appVersion: '1.0.0' });
+      await api.pairWithCode({ base: pair.base, code, name: name || undefined, model: api.nativeDeviceName(), appVersion: api.nativeAppVersion() || '1.1.0' });
       pair.step = 'server'; pair.info = null; pair.discovered = null; pair.busy = false; pair.error = '';
       toast('Device paired! Ask a staff member to sign in with their PIN.', 'success', 3500);
       Cafe.app.onConnected();

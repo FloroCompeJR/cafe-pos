@@ -34,6 +34,7 @@ rem ---- 4. Build the executable
 echo [4/4] Building with PyInstaller ...
 python -m PyInstaller --noconfirm --clean packaging\cafepos.spec
 if errorlevel 1 goto :error
+copy /y packaging\WINDOWS_README.txt dist\CafePOS\README.txt >nul
 
 echo.
 echo ============================================================

@@ -4,6 +4,8 @@ import pytest
 
 from conftest import ADMIN_PIN, CASHIER_PIN
 
+from server.config import VERSION
+
 
 def _ws_url(api, staff_pin=None):
     url = f"/ws?device_token={api.device_token}"
@@ -15,7 +17,7 @@ def _ws_url(api, staff_pin=None):
 def test_websocket_hello_ping_pong_and_broadcast(client, api):
     with client.websocket_connect(_ws_url(api, CASHIER_PIN)) as ws:
         hello = ws.receive_json()
-        assert hello["type"] == "hello" and hello["server"]["version"] == "1.0.0"
+        assert hello["type"] == "hello" and hello["server"]["version"] == VERSION
         snap = hello["snapshot"]
         assert len(snap["tables"]) == 12 and len(snap["products"]) == 32 and snap["orders"] == []
         assert snap["rev"] == 0 and "staff" in snap and "tickets" in snap
