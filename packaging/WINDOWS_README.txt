@@ -2,10 +2,9 @@ CafePOS — Coffee Shop Point of Sale (Windows main POS)
 ======================================================
 
 QUICK START
-1. Keep this whole folder together (CafePOS.exe + _internal\).
-2. Right-click "allow_firewall.bat" (in the source repo under packaging\, or run the
-   commands printed below) and choose "Run as administrator" once, so tablets on the
-   shop Wi-Fi can connect.
+1. Keep this whole folder together (CafePOS.exe + _internal\ + allow_firewall.bat).
+2. Right-click "allow_firewall.bat" (in this folder) and choose "Run as administrator"
+   once, so tablets on the shop Wi-Fi can connect. (Or run the netsh commands below.)
 3. Double-click CafePOS.exe.
    - The main POS window opens at http://127.0.0.1:8090/?mode=pos
    - The console window shows the LAN addresses for tablets, e.g.

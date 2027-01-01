@@ -14,8 +14,8 @@ Every new version is built automatically by GitHub Actions and attached to the *
 
 | What | File | Notes |
 |---|---|---|
-| Android order tablet / KDS | `CafePOS-Tablet-v1.1.0.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
-| Windows main POS | `CafePOS-Windows-v1.1.0.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
+| Android order tablet / KDS | `CafePOS-Tablet-v1.1.1.apk` | Copy to the tablet and install (Android 8+). Also in `artifacts/`. |
+| Windows main POS | `CafePOS-Windows-v1.1.1.zip` | Unzip the whole folder, run `CafePOS.exe`; right-click `allow_firewall.bat` once (admin). |
 | Release notes | on the release page | Extracted from [`docs/CHANGELOG.md`](docs/CHANGELOG.md). |
 
 **Adding features? Every feature update gets a new version and fresh downloads:**
@@ -149,9 +149,9 @@ Use **Admin → Staff** to add real staff and change PINs.
 
 ## 📱 Android tablets
 
-A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.1.0.apk`** (source in [`android/`](android)).
+A ready-to-sideload APK is built at **`artifacts/CafePOS-Tablet-v1.1.1.apk`** (source in [`android/`](android)).
 
-1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.1.0.apk`.
+1. Copy the APK to the tablet and install it (allow *Install unknown apps* for the file manager), or `adb install -r artifacts/CafePOS-Tablet-v1.1.1.apk`.
 2. On the main POS: **Admin → Devices & pairing** → name it (`Tablet-1`) → **Generate pairing code**.
 3. On the tablet: open **CafePOS Tablet** → **🔍 Find main POS on Wi-Fi** (or type `192.168.x.x:8090`) → enter the 6-digit code → **Pair this device**.
 4. Sign in with a staff PIN (e.g. Server `3333` for order taking, Barista `2222` for a KDS screen).
@@ -227,7 +227,7 @@ cafe-pos/
 │       ├── assets/www/           # copy of server/static (synced by scripts/sync_android_assets.sh)
 │       └── res/…                 # icon, theme, strings
 ├── packaging/                    # PyInstaller spec, Windows version_info.txt, build & firewall scripts, WINDOWS_README.txt
-└── artifacts/CafePOS-Tablet-v1.1.0.apk
+└── artifacts/CafePOS-Tablet-v1.1.1.apk
 ```
 
 ---

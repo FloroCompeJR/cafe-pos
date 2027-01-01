@@ -103,6 +103,7 @@ cd android && ./gradlew assembleRelease
 
 | Version | Highlights |
 |---|---|
+| **1.1.1** | Windows download now ships `allow_firewall.bat` inside the folder; clearer Windows README |
 | **1.1.0** | GitHub Releases automation (APK + Windows ZIP built and attached on every new version), one-command `bump_version.py`, changelog/version tests |
 | **1.0.0** | First release — coffee-shop POS: tables, modifiers, KDS, checkout, printing, reports, tablets with offline queue & LAN discovery |
 

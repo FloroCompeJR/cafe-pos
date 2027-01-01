@@ -6,6 +6,14 @@ Android app, Windows version info, this changelog and the README in sync.
 
 <!-- CHANGELOG:NEW -->
 
+## [1.1.1] — 2027-01-01
+
+### Added / Changed
+- Windows download zip now includes allow_firewall.bat next to CafePOS.exe (one right-click firewall setup)
+- WINDOWS_README updated
+- CI release workflow polish
+
+
 ## [1.1.0] — 2027-01-01
 
 ### Added / Changed
