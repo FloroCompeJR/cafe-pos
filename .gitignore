@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Runtime data (SQLite database, backups)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Build output
+build/
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

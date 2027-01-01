@@ -1,0 +1,4 @@
+// Root Gradle build for CafePOS Tablet (Android order-taking / KDS client)
+plugins {
+    id 'com.android.application' version '9.0.1' apply false
+}
